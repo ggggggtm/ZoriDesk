@@ -5,12 +5,14 @@ usage() {
   echo "usage: install-loom-local-app.sh [--dry-run] --app PATH --destination /absolute/path/ZoriDesk.app" >&2
   echo "       install-loom-local-app.sh --rollback --destination /absolute/path/ZoriDesk.app" >&2
   echo "       install-loom-local-app.sh --recover --destination /absolute/path/ZoriDesk.app" >&2
+  echo "       install-loom-local-app.sh [--dry-run] --uninstall --destination /absolute/path/ZoriDesk.app" >&2
   exit 2
 }
 
 dry_run=0
 rollback=0
 recover=0
+uninstall=0
 source_app=
 destination=
 
@@ -28,6 +30,10 @@ while [ "$#" -gt 0 ]; do
       recover=1
       shift
       ;;
+    --uninstall)
+      uninstall=1
+      shift
+      ;;
     --app)
       [ "$#" -ge 2 ] || usage
       source_app=$2
@@ -43,7 +49,8 @@ while [ "$#" -gt 0 ]; do
       ;;
   esac
 done
-[ "$recover" -eq 0 ] || { [ "$rollback" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ -z "$source_app" ]; } || usage
+[ "$recover" -eq 0 ] || { [ "$rollback" -eq 0 ] && [ "$uninstall" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ -z "$source_app" ]; } || usage
+[ "$uninstall" -eq 0 ] || { [ "$rollback" -eq 0 ] && [ "$recover" -eq 0 ] && [ -z "$source_app" ]; } || usage
 [ -n "$destination" ] || usage
 case "$destination" in
   /*/ZoriDesk.app) ;;
@@ -158,6 +165,18 @@ desktop_configure || { echo "invalid app transaction target" >&2; exit 3; }
 
 if [ "$recover" -eq 1 ]; then
   desktop_recover 2>/dev/null || { echo "app recovery unavailable; transaction retained" >&2; exit 3; }
+  exit 0
+fi
+
+if [ "$uninstall" -eq 1 ]; then
+  [ -d "$destination" ] && validate_bundle "$destination" || {
+    echo "uninstall unavailable" >&2
+    exit 3
+  }
+  if [ "$dry_run" -eq 1 ]; then
+    exit 0
+  fi
+  desktop_uninstall 2>/dev/null || { echo "app uninstall failed" >&2; exit 3; }
   exit 0
 fi
 

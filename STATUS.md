@@ -17,10 +17,11 @@
 | 公开仓库初始化 | 已完成；2026-11-02通过GitHub原生操作脱离Fork网络，地址/ID、12分支SHA及320个可达提交未变，必要来源与许可保留 |
 | 项目介绍 | 已发布 README，提交 510fdc956d74e533eb6b43551e1fffc3d10d24ef |
 | 运行时代码 | Provider凭证回显修复dcc3aa6经再次完整及独立复核，按维护者授权保留历史合入main；Q12按下方既定有界验收关闭，不代表全应用安全审计完成 |
-| 构建、测试、端到端验证 | main `dc8c4c9` 的[合并CI45344890401](https://github.com/ggggggtm/ZoriDesk/actions/runs/45344890401)通过：Go普通/race各107条Sandbox和679条启动/Provider，macOS编译及80项XCTest，无跳过。完整安装、GUI/模型E2E及全仓未验证 |
+| 构建、测试、端到端验证 | main `e486e58` 的[合并CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)通过（`sandbox` 与 `startup-ui` 均成功）。完整签名安装、GUI/模型E2E及全仓未验证 |
 | 用户可见品牌 | Q06已验收并进入main（`done`）。窗口/侧栏离屏渲染、隔离原生菜单与设置/错误文案回归均有证据；Mission卡片、读屏标签及结果页的两个固定阻塞理由已收尾。原始记录、审批、安装与服务标识不变 |
 | 安装/数据隔离代码 | `02dfa07`经2026-11-24完整复核，按明确授权保留历史合入main `dc8c4c9`；新身份、私有根、后台/客户端与安装目标约束同批接通，合并CI独立通过。未安装，Q07/Q08仍未完成 |
-| 安装事务代码 | `f4bf6cd`经2026-12-06完整复核与本地定向普通/race复验，按维护者明确授权保留历史合入main；修复恢复受阻仍丢备份的问题，接入私有收据、同目标互斥和显式`--recover`。准确分支[CI45347800652](https://github.com/ggggggtm/ZoriDesk/actions/runs/45347800652)成功，合并CI另验。签名校验不变，未执行真实签名安装或卸载，Q07/Q08仍未完成 |
+| 安装事务代码 | `f4bf6cd`经2026-12-06完整复核并按授权合入main `e486e58`，独立合并[CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)通过；未执行真实签名安装，Q07/Q08仍未完成 |
+| 卸载与服务注销候选 | `feat/recoverable-app-uninstall`在共享事务新增`desktop_uninstall`与`--uninstall`（支持`--dry-run`及中断恢复），默认保留用户数据；Swift新增`LocalServiceBootstrapper.unregister()`并绑定`io.github.ggggggtm.zoridesk.local.daemon.plist`。本批待审，不自动合main |
 | 本地开发与提交环境 | 已建立独立 checkout；SSH 认证到正确所有者，仓库级个人提交身份已配置；Q00 记录已真实推送并核对远端 SHA |
 | Docker / Kubernetes 后端 | 后续规划，不能写成已交付能力 |
 | 发布版本 | 尚未发布 ZoriDesk 版本 |
@@ -36,7 +37,7 @@
 ## 下一步
 
 1. Q00、Q03 经复核并按维护者明确授权合入 main，状态 done；不重复初始化或创建模板。此授权仅针对这两个任务，不改变以后定时维护的分支审查规则。
-2. Q06与Q12保持done。按2026-12-06明确授权完成可恢复安装事务（`f4bf6cd`）合入main，先核验本次合并提交自己的CI，再继续集中推进Q07/Q08剩余代码；[验证链路](VERIFICATION.md#q07q08可恢复的应用安装事务2026-11-24)区分真实文件事务与签名/注册。Q07仍缺完整受控签名安装、服务生命周期与卸载验证，Q08仍缺显式非授权设置迁移契约及实现；不读取旧库或真实凭证，后续新分支仍待审不自动合main。
+2. Q06与Q12保持done。`e486e58`已合入main且合并[CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)成功；后续可恢复卸载与服务注销代码在`feat/recoverable-app-uninstall`待审，[验证链路](VERIFICATION.md#q07可恢复的应用卸载与服务注销生命周期2026-12-06)区分共享事务夹具与真实签名/系统注册。Q07仍缺受控签名包实装与真实系统`SMAppService`集成验收，Q08仍缺显式非授权设置迁移契约及实现；不读取旧库或真实凭证，后续分支仍待审不自动合main。
 3. Q04 随代码和测试同步补充真实路径与关键函数；原有验收、安全边界和分支审查规则保持不变。
 4. 执行前检查实际分支、未提交改动和待审查工作；有未完成任务先收尾，不机械开始新任务。
 

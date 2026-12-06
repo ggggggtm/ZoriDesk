@@ -21,7 +21,7 @@ go version
 packages=(./internal/productidentity ./cmd/loomd ./internal/app ./internal/api ./internal/runtime/piadapter ./internal/runtime/discoveryscan ./internal/provider)
 # Keep formatting scoped to this slice; inherited unrelated files are not rewritten.
 unformatted=$(gofmt -l \
-  internal/productidentity/paths.go internal/productidentity/paths_test.go internal/productidentity/install_transaction_test.go \
+  internal/productidentity/paths.go internal/productidentity/paths_test.go internal/productidentity/install_transaction_test.go internal/productidentity/uninstall_transaction_test.go \
   cmd/loomd/product_identity_test.go cmd/loomd/main.go cmd/loomd/product_composition_work.go \
   cmd/loomd/local_app_service.go cmd/loomd/run.go cmd/loomd/run_test.go \
   cmd/loomd/product_daemon.go cmd/loomd/product_daemon_test.go \

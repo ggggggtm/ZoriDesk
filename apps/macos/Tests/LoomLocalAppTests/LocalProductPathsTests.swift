@@ -72,6 +72,107 @@ final class LocalProductPathsTests: XCTestCase {
         }
     }
 
+    func testInstallerSharedTransactionUninstallAndRecoveryFixture() throws {
+        var repo = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { repo.deleteLastPathComponent() }
+        let root = URL(fileURLWithPath: "/private/tmp")
+            .appendingPathComponent("zd-uninstall-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false,
+                                               attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = repo.appendingPathComponent("scripts/lib/desktop-install-transaction.sh")
+        func write(_ path: String, _ value: String) throws {
+            let file = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                   attributes: [.posixPermissions: 0o700])
+            try Data(value.utf8).write(to: file)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        }
+        try write("Applications/ZoriDesk.app/fixture-version", "v2")
+        try write("Applications/ZoriDesk.app.previous/fixture-version", "v1")
+        for path in ["Applications/Loom.app/keep", "Library/Application Support/Loom/keep",
+                     "Library/Application Support/ZoriDesk/keep"] { try write(path, "untouched") }
+        let script = #"""
+        set -eu
+        . "$1"
+        destination="$2/Applications/ZoriDesk.app"
+        operation=$3
+        validate_bundle() {
+          [ -d "$1" ] && [ ! -L "$1" ] && [ -f "$1/fixture-version" ] || return 1
+        }
+        unregister_service() {
+          if [ "$operation" = crash_pre_commit ]; then kill -KILL "$$"; fi
+        }
+        desktop_configure
+        case "$operation" in
+          crash_pre_commit|uninstall) desktop_uninstall ;;
+          crash_post_commit) desktop_uninstall; kill -KILL "$$" ;;
+          recover) desktop_recover ;;
+          *) exit 2 ;;
+        esac
+        """#
+        func run(_ operation: String) throws -> Int32 {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/sh")
+            process.arguments = ["-c", script, "fixture", library.path, root.path, operation]
+            process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = output
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
+        }
+        let receipt = root.appendingPathComponent("Applications/.ZoriDesk.app.transaction/receipt")
+        XCTAssertNotEqual(try run("crash_pre_commit"), 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: receipt.path))
+        XCTAssertEqual(try run("recover"), 0)
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Applications/ZoriDesk.app/fixture-version"), encoding: .utf8), "v2")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("Applications/ZoriDesk.app.previous/fixture-version"), encoding: .utf8), "v1")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: receipt.path))
+
+        XCTAssertNotEqual(try run("crash_post_commit"), 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: receipt.path))
+        XCTAssertEqual(try run("recover"), 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Applications/ZoriDesk.app").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Applications/ZoriDesk.app.previous").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: receipt.path))
+
+        for path in ["Applications/Loom.app/keep", "Library/Application Support/Loom/keep",
+                     "Library/Application Support/ZoriDesk/keep"] {
+            XCTAssertEqual(try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8), "untouched")
+        }
+    }
+
+    func testInstallerUninstallDryRunRefusesUnknownBundleWithoutMutation() throws {
+        var repo = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { repo.deleteLastPathComponent() }
+        let root = URL(fileURLWithPath: "/private/tmp")
+            .appendingPathComponent("zd-uninstall-dry-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false,
+                                               attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("ZoriDesk.app")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false,
+                                               attributes: [.posixPermissions: 0o700])
+        let sentinel = target.appendingPathComponent("keep")
+        try Data("unknown-bundle".utf8).write(to: sentinel)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = [repo.appendingPathComponent("scripts/install-loom-local-app.sh").path,
+            "--dry-run", "--uninstall", "--destination", target.path]
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = output
+        try process.run()
+        process.waitUntilExit()
+        let message = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        XCTAssertEqual(process.terminationStatus, 3)
+        XCTAssertTrue(message.contains("foreign or invalid app target"))
+        XCTAssertEqual(try Data(contentsOf: sentinel), Data("unknown-bundle".utf8))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: root.path), ["ZoriDesk.app"])
+    }
+
     func testProductPathsMatchSharedDaemonFixture() throws {
         var repo = URL(fileURLWithPath: #filePath)
         for _ in 0..<5 { repo.deleteLastPathComponent() }

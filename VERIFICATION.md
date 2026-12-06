@@ -359,4 +359,18 @@ Q12整项完成依据见[TASKS验收矩阵](TASKS.md#q12让诊断可理解可操
 
 限制与下一步：本批没有签名、启动/注册或卸载真实应用，没有访问真实Loom/ZoriDesk数据或凭证；这证明共享文件事务，不是完整签名包安装验收。未提供电源掉电/文件系统损坏保证；旧PID命名的残留事务、损坏收据、PID复用或恢复进程自身被SIGKILL留下的互斥标记会安全拒绝，需另行检查，不自动删除。Q07仍需受控签名包、服务生命周期及卸载验收；Q08先审核有限的非授权设置迁移类型，再实现选择/预览、冲突、目标备份/回执与恢复，不导入授权、历史或密钥。
 
-2026-12-06授权合并复核：再次完整复核`dc8c4c9..f4bf6cd`全部10文件，确认`validate_bundle`与main逐字一致，本地重跑`bash -n`、`git diff --check`与`internal/productidentity`普通/race测试通过无阻断；准确分支[CI45347800652](https://github.com/ggggggtm/ZoriDesk/actions/runs/45347800652)（`sandbox`与`startup-ui`）已成功。本次按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须单独核验，不以分支CI替代。Q07/Q08仍不标done，原限制继续有效。
+2026-12-06授权合并复核：再次完整复核`dc8c4c9..f4bf6cd`全部10文件，确认`validate_bundle`与main逐字一致，本地重跑`bash -n`、`git diff --check`与`internal/productidentity`普通/race测试通过无阻断；准确分支[CI45347800652](https://github.com/ggggggtm/ZoriDesk/actions/runs/45347800652)（`sandbox`与`startup-ui`）已成功。本次按维护者明确授权保留历史合入main `e486e58`，独立合并[CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)（`sandbox` 3m 21s、`startup-ui` 1m 49s）已通过；已审源码、测试、脚本与锁文件不变，Q07/Q08仍不标done，原限制继续有效。
+
+## Q07：可恢复的应用卸载与服务注销生命周期（2026-12-06）
+
+分支`feat/recoverable-app-uninstall`基于已验收main `e486e58`，只补齐验证后应用包的可恢复卸载事务与Swift `SMAppService`注销状态机，不重做安装/回退事务，也不接触真实用户数据或旧Loom服务。先补Go与Swift回归，在旧代码上分别取得`desktop_uninstall: command not found`及缺少`SystemLocalServiceRegistration.defaultPlistName`的真实RED失败后再实现。
+
+调用链：
+
+1. [安装器入口](scripts/install-loom-local-app.sh)保持`validate_bundle`与main逐字相同，新增`[--dry-run] --uninstall --destination /absolute/path/ZoriDesk.app`，互斥检查拒绝与`--app`/`--rollback`/`--recover`混用；未知/外源应用包、符号链接目标与孤立`.previous`均在写前拒绝，`--dry-run`零写入。
+2. [共享事务](scripts/lib/desktop-install-transaction.sh)扩展`desktop_read_receipt`接受`uninstall:active`与`uninstall:committed`（强制要求`original_current != absent`且`incoming_identity == absent`），`desktop_verify_committed`确认卸载提交后当前与`.previous`槽位均为空。`desktop_uninstall`排他建事务并写0600收据 → 暂存当前包及已有`.previous` → 若调用方提供`unregister_service`钩子则执行注销 → 写`committed`收据后由`cleanup`清理暂存。提交前失败、受`TERM`/`SIGKILL`中断或`unregister_service`失败均恢复原双包；恢复受阻保留备份不覆盖无关文件；提交后中断由`--recover`完成清理，不复活已卸载包。
+3. [服务注册引导](apps/macos/Sources/LoomLocalAppCore/LocalServiceBootstrap.swift)新增`LocalServiceUnregistrationOutcome`（`unregistered`/`notRegistered`/`unavailable`）、`LocalServiceRegistration.unregister()`、`LocalServiceBootstrapper.unregister()`及`SystemLocalServiceRegistration.defaultPlistName`（固定为`io.github.ggggggtm.zoridesk.local.daemon.plist`）。未注册或缺失状态幂等返回`notRegistered`且不重复调用底层注销；已启用或待审批状态执行注销，失败后若底层状态已消失归一化为`notRegistered`，仍存在则返回`unavailable`。符合ADR-0012/ADR-0016，不引入`launchctl`、shell或外部进程调用。
+
+检查：冻结代码后，本地`verify-startup.sh`普通与race各**727**条（7包，新增17条卸载事务test/subtest，覆盖单/双包卸载、重复卸载、故障/信号/钩子失败恢复、提交前后`SIGKILL`显式恢复、受阻重试、非法目标/收据及真实安装器`--dry-run`拒绝）、`verify-sandbox.sh`普通与race各**107**条（2包）全部通过无跳过；`validate_bundle`逐字比对、`build-loom-local-app.sh`静态源码门禁、`bash -n`、`swiftc -parse`与`swift build`（15.91s）通过；链接真实`LoomLocalAppCore`的普通与ThreadSanitizer探针各9/9断言通过（本机CLT无XCTest，探针不冒充正式XCTest）。macOS门禁[verify-startup-ui.sh](scripts/verify-startup-ui.sh)保留原81项并追加11项（2项共享卸载/dry-run夹具 + 9项`LocalServiceBootstrapTests`）共92项，分支CI推送后单独确认。
+
+限制与下一步：本批未执行真实代码签名打包、真实宿主`SMAppService`系统注册/注销、真实桌面启动或读取真实Loom/ZoriDesk用户数据；默认卸载严格保留用户数据根（夹具哨兵核对字节与权限不变），不操作任何旧Loom包或服务。Q07剩余完整受控签名安装/真实服务系统验收，Q08剩余显式非授权设置迁移契约与实现；两项继续`in_progress`，本分支待用户审查，不自动合main。
