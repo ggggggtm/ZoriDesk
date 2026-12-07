@@ -22,7 +22,7 @@
 | Q01 | 维护规则与仓库边界 | done | AGENTS.md 已更新并复核，提交 8bba855 |
 | Q02 | 当前状态与详细任务队列 | done | STATUS.md、本文及 README 导航 |
 | Q03 | 贡献指南与反馈模板 | done | 2026-10-13 按维护者授权复核并合入 main；不改变 Issues 设置 |
-| Q04 | 架构、用户路径与源码导航 | in_progress | VERIFICATION.md 已补 Q05 的验证链路；完整用户路径仍未覆盖 |
+| Q04 | 架构、用户路径与源码导航 | review | 2026-12-07已在`docs/k8s-evaluation-and-architecture`交付[ZORIDESK-ARCHITECTURE-GUIDE.md](docs/ZORIDESK-ARCHITECTURE-GUIDE.md)完整5阶段路径、6条信任边界与真实源码符号对照，并同步更新README入口（不重写上游历史设计），待审不自动合main |
 | Q05 | 无真实账号的测试基线与 CI | done | 2026-10-28 按授权复核 0b9e1ff 并合入 main；本地与分支 CI 普通/race 各 55 个事件通过，无跳过；限定 sandbox/testreport 基线 |
 | Q06 | 用户可见品牌统一 | done | 2026-11-16：隔离原生菜单已验，Mission摘要收尾合入main `68e6ce2`；[合并CI43842215266](https://github.com/ggggggtm/ZoriDesk/actions/runs/43842215266)普通/race及72项XCTest通过，无跳过 |
 | Q07 | 安装与服务标识迁移 | done | 2026-12-07按有界夹具契约收口：隔离批(`dc8c4c9`)、可恢复安装事务(`e486e58`)与卸载/服务注销(`d259508`)均已合main且合并CI通过；真实签名包/宿主`SMAppService`实测保留为未覆盖边界 |
@@ -33,8 +33,8 @@
 | Q12 | 可操作的诊断与脱敏 | done | dcc3aa6经授权再次review并合入main；分支CI41408923302普通/race各625条、Sandbox各107条及macOS28项无skip，本次合并CI另验；仅关闭下方既定有界验收 |
 | Q13 | Docker 后端契约设计 | done | 2026-12-07按授权复核`523720c`合入main `22f07d4`且合并[CI47765051477](https://github.com/ggggggtm/ZoriDesk/actions/runs/47765051477)成功：ADR-0024与45条契约普通/race回归入库 |
 | Q14 | Docker 最小执行闭环 | done | 2026-12-07按授权复核`e439d79`合入main `e60692c`且合并[CI47770402191](https://github.com/ggggggtm/ZoriDesk/actions/runs/47770402191)成功：fake client普通/race（163条无跳过）+ Colima/Docker 28.4.0受控真容器实测通过且零残留 |
-| Q15 | Docker 资源边界与故障验证 | done | 2026-12-07按授权复核`5499c33`合入main（分支[CI47772492038](https://github.com/ggggggtm/ZoriDesk/actions/runs/47772492038)成功，合并CI另验）：能力矩阵+182条普通/race无跳过+Colima/Docker 28.4.0 cgroup v2/断网/降权/只读/零凭据/取消实测与免凭据Demo零残留 |
-| Q16 | Kubernetes 接入评估 | ready | Q15已合入；合并CI绿灯后输出评估文档（不自动实现） |
+| Q15 | Docker 资源边界与故障验证 | done | 2026-12-07按授权复核`5499c33`合入main `6557a52`且合并[CI47796566827](https://github.com/ggggggtm/ZoriDesk/actions/runs/47796566827)成功：能力矩阵+182条普通/race无跳过+Colima/Docker 28.4.0 cgroup v2/断网/降权/只读/零凭据/取消实测与免凭据Demo零残留 |
+| Q16 | Kubernetes 接入评估 | review | 2026-12-07已在`docs/k8s-evaluation-and-architecture`交付[ADR-0025](docs/adr/0025-kubernetes-sandbox-evaluation.md)（6维度对比直接Job/Pod与公开Agent Sandbox CRD、最小方案/成本/风险，明确结论当前暂不实现），未连集群/零代码改动，待审不自动合main |
 
 Q01、Q02 为 2026-10-13 初始化文档交付；只代表维护文档，不代表运行能力验证。后续任务更新应填分支/提交、检查结果、未覆盖项及下一步，不只改勾选框。
 
@@ -75,6 +75,8 @@ Q01、Q02 为 2026-10-13 初始化文档交付；只代表维护文档，不代�
 2026-10-13：独立分支 [codex/q03-contribution-guide](https://github.com/ggggggtm/ZoriDesk/tree/codex/q03-contribution-guide) 的 `b871df3` 增加 CONTRIBUTING、缺陷/功能请求和 PR 模板及 README 导航，经复核按维护者授权合入 main。Issues 尚未启用，未验证网页提报，不修改设置；此项完成指文档与模板交付，不代表网页交互或运行功能验收。合并已保留 Q00 完整证据，见 STATUS.md。
 
 ### Q04：从用户流程讲清架构
+
+2026-12-07 完整收口候选（状态：`review`）：在 `docs/k8s-evaluation-and-architecture` 交付 [ZORIDESK-ARCHITECTURE-GUIDE.md](docs/ZORIDESK-ARCHITECTURE-GUIDE.md) 并更新 [README.md](README.md) 导航。完整沿“对话 → 明确执行意图 → 团队确认 → 任务执行 → 证据与审查”绘制 SwiftUI、Go 服务、Harness Gateway、权限/凭证、Event Journal、Loopback/Docker Sandbox 的调用与 6 条核心信任边界；直接定位 `internal/mode/router.go` (`Route`)、`internal/api/local_product_chat.go` (`SendMessage`)、`internal/teams/draft*.go`、`internal/authorization/authority.go` 等真实入口解释普通对话为何绝不自动执行；清晰区分上游继承实现、ZoriDesk 已实测增量与未覆盖未来方向，保留上游历史 `docs/ARCHITECTURE.md` 未重写。本批待审不合 main。
 
 - 以伴随工作方式执行：Q05 同步说明测试入口与覆盖边界，Q09 同步说明执行请求到输出回传路径，后续任务补对应链路。完整用户流程尚未覆盖时保持未完成，不能因为一段说明就标 done。
 - 沿“对话 → 明确执行意图 → 团队确认 → 任务执行 → 证据与审查”讲一条完整路径。
@@ -302,7 +304,7 @@ Agent Input导出不列作本轮必须补完缺陷：现有规则和测试明确
 
 ### Q15：Docker 边界与可展示样例
 
-**最新结论（2026-12-07）：done。** 完整复核 `e60692c..5499c33` 全部 8 文件、重跑定向 `-race` 单测与 `cmd/docker-sandbox-demo` 编译/`go vet`、保留既有本机 Colima/Docker `28.4.0` 实测（两项集成 `-race` + 文本/JSON Demo 零残留）及准确分支 [CI47772492038](https://github.com/ggggggtm/ZoriDesk/actions/runs/47772492038)（`sandbox` 3m 20s、`startup-ui` 1m 55s）成功后，按维护者明确授权保留历史合入 main（合并 CI 另行独立确认，绿灯后推进 Q16 评估文档与 Q04 收口）。
+**最新结论（2026-12-07）：done。** 完整复核 `e60692c..5499c33` 全部 8 文件、重跑定向 `-race` 单测与 `cmd/docker-sandbox-demo` 编译/`go vet`、保留既有本机 Colima/Docker `28.4.0` 实测（两项集成 `-race` + 文本/JSON Demo 零残留）及准确分支 [CI47772492038](https://github.com/ggggggtm/ZoriDesk/actions/runs/47772492038)（`sandbox` 3m 20s、`startup-ui` 1m 55s）成功后，按维护者明确授权保留历史合入 main `6557a52`，独立合并 [CI47796566827](https://github.com/ggggggtm/ZoriDesk/actions/runs/47796566827)（`sandbox` 3m 27s、`startup-ui` 2m 6s）已通过。
 
 2026-12-07 边界实测与免凭据样例候选：确认 main `e60692c` 自己的[合并CI47770402191](https://github.com/ggggggtm/ZoriDesk/actions/runs/47770402191)通过后，独立创建 `feat/docker-boundary-verification`。先写 [docker_boundary_test.go](internal/sandbox/docker_boundary_test.go) 取得真实编译 RED，再实现可执行能力/隔离矩阵 [docker_boundary.go](internal/sandbox/docker_boundary.go)（显式声明 `IsVMLevelIsolation=false`、`IsProductionMultiTenant=false` 与 `Pause`/`Resume` 不支持）、真容器边界实测集成套件 [docker_boundary_integration_test.go](internal/sandbox/docker_boundary_integration_test.go)（`//go:build docker_integration`）、免凭据可运行最小样例 [cmd/docker-sandbox-demo/main.go](cmd/docker-sandbox-demo/main.go) 及指南 [DOCKER-SANDBOX-DEMO.md](docs/DOCKER-SANDBOX-DEMO.md)。本地 `verify-sandbox.sh` 普通与 race 各 **182** 条（新增 19 条边界/矩阵/挂载越界/资源限额 test/subtest）通过无跳过，调用方 `TestSandboxWire*` 与 `TestRedSB2*` 通过，`cmd/docker-sandbox-demo` 编译与 `go vet` 通过；本机 Colima/Docker 28.4.0（`arm64/linux`，cgroup v2，本地缓存公开镜像 `alpine@sha256:28bd5fe8...`）实跑 `-tags=docker_integration -race`（两项 1.53s + 1.34s）与 Demo 文本/JSON 模式全部通过，实测非 root `65532:65532`、`CapEff=0`、`NoNewPrivs=1`、只读根与 `/tmp` `noexec`、仅 `lo` 断网、cgroup v2 `memory.max=33554432`/`memory.swap.max=0`/`pids.max=32`/`cpu.max="50000 100000"`、`/tmp` 8 MiB 超限拒绝、64 KiB 输出尾截断、宿主密钥零泄漏、中途 `Cancel` 返回 `context.Canceled` 与全局 `docker ps -aq` 零残留。详见[验证记录](VERIFICATION.md#q15docker-资源边界实测与免凭据可运行样例2026-12-07)。
 
@@ -311,6 +313,8 @@ Agent Input导出不列作本轮必须补完缺陷：现有规则和测试明确
 - 验收：测试证据和能力矩阵完整，数据来自实际测量；不宣称 VM 级或生产级隔离。
 
 ### Q16：Kubernetes 接入评估（不自动实现）
+
+2026-12-07 评估文档候选（状态：`review`）：确认 main `6557a52` 自己的[合并CI47796566827](https://github.com/ggggggtm/ZoriDesk/actions/runs/47796566827)通过后，在 `docs/k8s-evaluation-and-architecture` 交付 [ADR-0025](docs/adr/0025-kubernetes-sandbox-evaluation.md) 并更新 [ADR 索引](docs/adr/README.md)。仅基于公开 Kubernetes API 与开源社区 Agent Sandbox 方案，从生命周期、调度延迟、鉴权与凭证、网络策略、日志/工作区同步及孤儿回收 6 个维度对比直接 `Job`/`Pod` 与公开 Agent Sandbox CRD，给出最小可行方案边界、环境/成本与风险表，明确结论为**当前阶段暂不投入 Kubernetes 实现**（保持本地 `DockerBackend` 为默认容器后端，满足强隔离 `RuntimeClass`/远端卸载与工作区同步前提并经维护者确认后再决定是否立项）。未连接任何集群、未使用私有/公司代码、未修改运行代码或 `go.mod`/`go.sum`。本批待审不合 main。
 
 - 对比直接 Job/Pod 与公开 Agent Sandbox 的生命周期、调度、鉴权、网络、日志和清理模型。
 - 输出最小方案、成本/环境要求和风险；不连接工作集群、不使用公司代码。

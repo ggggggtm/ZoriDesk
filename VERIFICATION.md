@@ -448,4 +448,13 @@ Q12整项完成依据见[TASKS验收矩阵](TASKS.md#q12让诊断可理解可操
 
 限制与下一步：Docker容器共享内核，不提供VM级硬件隔离或生产多租户内核逃逸防护；GitHub Actions默认离线运行182条普通/race单测（不启用`docker_integration`标签）；未接入macOS SwiftUI后端切换或真实模型E2E。
 
-2026-12-07授权合并复核：再次完整复核`e60692c..5499c33`全部8文件，重跑定向`-race`单测与`cmd/docker-sandbox-demo`编译/`go vet`通过无阻断；准确分支[CI47772492038](https://github.com/ggggggtm/ZoriDesk/actions/runs/47772492038)（`sandbox` 3m 20s、`startup-ui` 1m 55s）已成功。按维护者明确授权保留历史合入main，已审源码、测试、样例、指南与锁文件不变；合并提交CI须单独核验，确认绿灯后直接推进Q16 Kubernetes接入评估（不自动实现）与Q04完整用户路径架构收口。Q15状态`done`。
+2026-12-07授权合并复核：再次完整复核`e60692c..5499c33`全部8文件，重跑定向`-race`单测与`cmd/docker-sandbox-demo`编译/`go vet`通过无阻断；准确分支[CI47772492038](https://github.com/ggggggtm/ZoriDesk/actions/runs/47772492038)（`sandbox` 3m 20s、`startup-ui` 1m 55s）已成功。按维护者明确授权保留历史合入main `6557a52`，独立合并[CI47796566827](https://github.com/ggggggtm/ZoriDesk/actions/runs/47796566827)（`sandbox` 3m 27s、`startup-ui` 2m 6s）已通过；Q15状态`done`。
+
+## Q16 与 Q04：Kubernetes 接入评估与全链路架构收口（2026-12-07）
+
+分支`docs/k8s-evaluation-and-architecture`基于已验收main `6557a52`，纯文档交付不改动任何运行代码、测试代码或依赖锁文件：
+
+1. **Q16 评估文档**（[ADR-0025](docs/adr/0025-kubernetes-sandbox-evaluation.md)及[ADR索引](docs/adr/README.md)）：严格基于公开Kubernetes API与开源Agent Sandbox CRD模式对比直接`Job`/`Pod`与公开CRD控制器的生命周期、调度延迟、鉴权凭证、网络策略（含CNI假生效风险）、日志/工作区同步与孤儿清理模型；给出最小方案与风险表，结论为当前阶段暂不自动实现，待出现真实强隔离`RuntimeClass`或远端卸载需求且维护者确认前提后再立项。未连接任何工作或公开集群。
+2. **Q04 全链路架构与源码导航**（[ZORIDESK-ARCHITECTURE-GUIDE.md](docs/ZORIDESK-ARCHITECTURE-GUIDE.md)与[README.md](README.md)）：沿“对话 → 明确执行意图 → 团队确认 → 任务执行 → 证据与审查”梳理桌面端、Go后台、Harness Gateway、权限/凭证、Event Journal、Loopback/Docker沙箱的调用与6条核心信任边界，引用经源码核对的真实文件路径与关键函数解释普通对话为何不自动执行，保留上游历史[ARCHITECTURE.md](docs/ARCHITECTURE.md)未改写。
+
+检查：纯文档交付校验`git diff --exit-code -- go.mod go.sum`、`git diff --check`、全部变更文档内相对Markdown链接与源码路径核对、以及零个人/内部信息泄露扫描全部通过；分支推送后单独确认远端CI绿灯。本批待审不合main。

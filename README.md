@@ -6,9 +6,9 @@ Local-first multi-agent workspace, built with Go and SwiftUI.
 
 ZoriDesk 将 Agent 对话、任务协作、执行审批和结果追踪放在同一个桌面工作台中。面向开发者，逐步探索更清晰的运行工具接入、更可靠的任务执行和可切换的沙箱后端。
 
-> **项目状态：初始化 / 持续建设。** 已建立维护文档与贡献入口，复验 sandbox 包测试、依赖完整性和 Swift 包清单；尚未改变运行逻辑，完整应用构建和端到端运行仍未验证。应用名称、后台进程 `loomd`、模块路径与安装脚本暂时沿用既有实现，后续分阶段统一。
+> **项目状态：持续建设（未发布版本）。** 已建立零跳过的双平台验证基线与 CI（Sandbox 182 条、启动/Provider/迁移 749 条 Go 普通/race 与 macOS 95 项 XCTest），完成有界范围内的品牌统一、并存安装/卸载/显式非授权设置迁移契约，以及受控 Docker 容器沙箱后端（`docker-sandbox-v1`）与免凭据可运行样例；真实 Developer ID 签名打包、宿主 `SMAppService` 实装、GUI 迁移向导与真实模型端到端运行仍未验证。
 
-[当前状态](STATUS.md) · [详细任务队列](TASKS.md) · [维护规则](AGENTS.md) · [贡献指南](CONTRIBUTING.md) · [改进路线](#改进路线) · [源码导航](#源码导航) · [架构文档](docs/ARCHITECTURE.md) · [开发指南](docs/DEVELOPMENT.md) · [许可证](LICENSE)
+[当前状态](STATUS.md) · [详细任务队列](TASKS.md) · [架构与用户路径](docs/ZORIDESK-ARCHITECTURE-GUIDE.md) · [验证入口](VERIFICATION.md) · [Docker 样例](docs/DOCKER-SANDBOX-DEMO.md) · [K8s 评估](docs/adr/0025-kubernetes-sandbox-evaluation.md) · [维护规则](AGENTS.md) · [贡献指南](CONTRIBUTING.md) · [历史架构参考](docs/ARCHITECTURE.md) · [许可证](LICENSE)
 
 ## 解决什么问题
 
@@ -35,20 +35,20 @@ ZoriDesk 将 Agent 对话、任务协作、执行审批和结果追踪放在同�
 | 凭证管理 | 凭证存储、短期使用授权和本地通信边界 |
 | 沙箱接口 | 创建、执行、取消、暂停、恢复、销毁的后端抽象 |
 
-**沙箱边界：** 当前 Loopback 后端通过本机进程执行，不是生产级隔离环境。Docker 和远端 Kubernetes 沙箱是计划方向，尚未实现为本项目新增能力。不要将现有执行器用于任意不可信代码。
+**沙箱边界：** 当前 `LoopbackBackend` 通过本机进程执行，不是安全隔离环境；新增的 `DockerBackend`（`docker-sandbox-v1`，详见 [Docker 样例与能力矩阵](docs/DOCKER-SANDBOX-DEMO.md)）提供共享内核的受控容器隔离（默认断网、只读根、非 root、资源上限与零残留回收），**不宣称 VM 级或生产多租户内核逃逸隔离**；Kubernetes 接入已完成评估并暂缓实现，详见 [ADR-0025](docs/adr/0025-kubernetes-sandbox-evaluation.md)。
 
 ## 改进路线
 
 按小范围、可验证的变化逐步推进，不以提交数量作为目标。
 
-- [x] 建立 ZoriDesk 仓库，保留既有代码与提交历史。
-- [x] 整理项目定位、源码导航与能力边界。
-- [ ] 统一项目品牌：应用名、服务标识、构建与安装配置，明确数据迁移策略。
-- [ ] 完善开发文档和无需真实模型账号的基础检查流程。
-- [ ] 解耦首次启动与特定运行工具的依赖，改善配置与错误提示。
-- [ ] 补充输出大小限制、取消和资源回收相关回归测试。
-- [ ] 实现 Docker 执行后端，明确资源、挂载、网络与凭证边界。
-- [ ] 在本地执行闭环稳定后，评估远端 Kubernetes 沙箱接入。
+- [x] 建立 ZoriDesk 仓库，保留既有代码与提交历史（Q00–Q03）。
+- [x] 整理项目定位、源码导航与完整用户路径边界（Q04 候选待审，详见 [ZORIDESK-ARCHITECTURE-GUIDE.md](docs/ZORIDESK-ARCHITECTURE-GUIDE.md)）。
+- [x] 统一用户可见品牌与有界并存安装/卸载/显式非授权设置迁移契约（Q06–Q08；真实签名安装、宿主 `SMAppService` 与 GUI 向导仍为未覆盖边界）。
+- [x] 建立无需真实模型账号的双平台测试基线、CI 与结构化零跳过校验（Q05）。
+- [x] 解耦首次启动与可选运行工具（Pi/Node）的依赖，完善闭集诊断与凭证脱敏（Q11–Q12）。
+- [x] 落地 64 KiB 实时有界输出、取消、超时与创建失败清理回归（Q09–Q10）。
+- [x] 实现受控 Docker 容器沙箱后端（`docker-sandbox-v1`）、真容器边界实测与免凭据可运行样例（Q13–Q15）。
+- [ ] 完成远端 Kubernetes 沙箱接入评估审查（Q16 评估文档待审，当前结论暂不实现，待维护者确认后再决定是否立项）。
 
 每项计划在实现和验证后再标记完成；性能数字、兼容性和安全性结论以实际测试为准。
 
@@ -62,12 +62,14 @@ ZoriDesk 将 Agent 对话、任务协作、执行审批和结果追踪放在同�
 | `internal/harnessgateway/` | Agent 工具会话与生命周期管理 |
 | `internal/runtime/` | 运行工具发现与适配 |
 | `internal/execution/` | 工具执行与策略检查 |
-| `internal/sandbox/` | 沙箱接口与实验后端 |
+| `cmd/docker-sandbox-demo/` | 免模型凭据的 Docker 沙箱治理样例 |
+| `internal/sandbox/` | 沙箱接口、控制器、`LoopbackBackend` 与 `DockerBackend` |
+| `internal/settingsmigration/` | 显式非授权设置迁移契约与事务 |
 | `internal/credentials/` | 凭证管理 |
 | `internal/journal/` | 事件持久化 |
 | `internal/projection/` | 状态查询视图 |
 
-建议先看服务入口与组件装配，再沿一次任务进入协调、执行与结果记录链路。
+建议先阅读 [ZORIDESK-ARCHITECTURE-GUIDE.md](docs/ZORIDESK-ARCHITECTURE-GUIDE.md)，再沿“对话 → 明确执行意图 → 团队确认 → 任务执行 → 证据与审查”链路定位源码。
 
 ## 开发起点
 
@@ -76,11 +78,11 @@ ZoriDesk 将 Agent 对话、任务协作、执行审批和结果追踪放在同�
 ```sh
 git clone https://github.com/ggggggtm/ZoriDesk.git
 cd ZoriDesk
+bash scripts/verify-sandbox.sh
+bash scripts/verify-startup.sh
 ```
 
-修改前阅读 [AGENTS.md](AGENTS.md) 与相关代码；历史架构和开发文档可辅助理解。`docs/CURRENT.md`、`CHANGELOG.md` 和 `.loom-evidence/` 中的既有验收记录属于上游历史，不代表本项目已经复验或发布。
-
-2026-10-13 已通过 sandbox 包 11 项现有测试、依赖完整性校验与 Swift 包清单解析，具体证据见 [当前状态](STATUS.md)。这些不等于全仓测试、应用构建、安装或真实模型端到端验证；未经明确授权不消耗模型额度。
+修改前阅读 [AGENTS.md](AGENTS.md)、[STATUS.md](STATUS.md) 与 [VERIFICATION.md](VERIFICATION.md)；历史架构和开发文档可辅助理解。`docs/CURRENT.md`、`CHANGELOG.md` 和 `.loom-evidence/` 中的既有验收记录属于上游历史，不代表本项目已经复验或发布；未经明确授权不消耗模型额度。
 
 ## 来源与许可
 
