@@ -61,9 +61,12 @@ desktop_read_receipt() {
     original_previous incoming_identity transaction_phase receipt_extra < "$transaction/receipt" || return 1
   [ "$receipt_version" = zoridesk-app-transaction-v1 ] && [ -z "$receipt_extra" ] || return 1
   case "$transaction_action:$transaction_phase" in
-    install:prepared|install:active|install:committed|rollback:active|rollback:committed) ;;
+    install:prepared|install:active|install:committed|rollback:active|rollback:committed|uninstall:active|uninstall:committed) ;;
     *) return 1 ;;
   esac
+  if [ "$transaction_action" = uninstall ]; then
+    [ "$original_current" != absent ] && [ "$incoming_identity" = absent ] || return 1
+  fi
   case "$transaction_pid" in ''|0|*[!0-9]*) return 1 ;; esac
   [ "${#transaction_pid}" -le 10 ] || return 1
   desktop_valid_identity "$original_current" && desktop_valid_identity "$original_previous" &&
@@ -139,6 +142,9 @@ desktop_verify_committed() {
   if [ "$transaction_action" = install ]; then
     [ "$(desktop_identity "$destination")" = "$incoming_identity" ] &&
       [ "$(desktop_identity "$previous")" = "$original_current" ]
+  elif [ "$transaction_action" = uninstall ]; then
+    [ "$(desktop_identity "$destination")" = absent ] &&
+      [ "$(desktop_identity "$previous")" = absent ]
   else
     [ "$(desktop_identity "$destination")" = "$original_previous" ] &&
       [ "$(desktop_identity "$previous")" = "$original_current" ]
@@ -229,6 +235,20 @@ desktop_rollback() {
   /bin/mv "$previous" "$destination" || return 1
   /bin/mv "$transaction/current" "$previous" || return 1
   validate_bundle "$destination" && validate_bundle "$previous" || return 1
+  transaction_phase=committed
+  desktop_write_receipt
+}
+
+desktop_uninstall() {
+  [ -e "$destination" ] || return 1
+  desktop_begin uninstall || return 1
+  /bin/mv "$destination" "$transaction/current" || return 1
+  if [ "$original_previous" != absent ]; then /bin/mv "$previous" "$transaction/previous" || return 1; fi
+  case "${LOOM_APP_INSTALL_TEST_FAIL_STEP:-}" in after_uninstall_stage) return 97 ;; esac
+  case "${LOOM_APP_INSTALL_TEST_SIGNAL_STEP:-}" in after_uninstall_stage) kill -TERM "$$"; return 98 ;; esac
+  if type unregister_service >/dev/null 2>&1; then
+    unregister_service || return 1
+  fi
   transaction_phase=committed
   desktop_write_receipt
 }

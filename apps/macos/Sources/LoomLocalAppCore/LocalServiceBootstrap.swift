@@ -19,9 +19,16 @@ public enum LocalServiceBootstrapOutcome: Equatable, Sendable {
     }
 }
 
+public enum LocalServiceUnregistrationOutcome: Equatable, Sendable {
+    case unregistered
+    case notRegistered
+    case unavailable
+}
+
 public protocol LocalServiceRegistration: AnyObject {
     var status: LocalServiceRegistrationStatus { get }
     func register() throws
+    func unregister() throws
 }
 
 public struct LocalServiceBootstrapper {
@@ -50,14 +57,37 @@ public struct LocalServiceBootstrapper {
             }
         }
     }
+
+    public func unregister() -> LocalServiceUnregistrationOutcome {
+        switch registration.status {
+        case .notRegistered, .notFound:
+            return .notRegistered
+        case .enabled, .requiresApproval:
+            do {
+                try registration.unregister()
+                return .unregistered
+            } catch {
+                switch registration.status {
+                case .notRegistered, .notFound:
+                    return .notRegistered
+                case .enabled, .requiresApproval:
+                    return .unavailable
+                }
+            }
+        }
+    }
 }
 
 public final class SystemLocalServiceRegistration: LocalServiceRegistration {
+    public static let defaultPlistName = LocalProductPaths.serviceLabel + ".plist"
+
+    public let plistName: String
     private let service: SMAppService
 
     public init(
-        plistName: String = LocalProductPaths.serviceLabel + ".plist"
+        plistName: String = SystemLocalServiceRegistration.defaultPlistName
     ) {
+        self.plistName = plistName
         service = SMAppService.agent(plistName: plistName)
     }
 
@@ -73,6 +103,10 @@ public final class SystemLocalServiceRegistration: LocalServiceRegistration {
 
     public func register() throws {
         try service.register()
+    }
+
+    public func unregister() throws {
+        try service.unregister()
     }
 
     public static func openApprovalSettings() {

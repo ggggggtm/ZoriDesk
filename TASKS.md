@@ -1,6 +1,6 @@
 # ZoriDesk 维护任务队列
 
-更新日期：2026-12-06。此处列的是可验收的工作，不是按日期凑提交的日历。
+更新日期：2026-12-07。此处列的是可验收的工作，不是按日期凑提交的日历。
 
 ## 执行方式
 
@@ -25,8 +25,8 @@
 | Q04 | 架构、用户路径与源码导航 | in_progress | VERIFICATION.md 已补 Q05 的验证链路；完整用户路径仍未覆盖 |
 | Q05 | 无真实账号的测试基线与 CI | done | 2026-10-28 按授权复核 0b9e1ff 并合入 main；本地与分支 CI 普通/race 各 55 个事件通过，无跳过；限定 sandbox/testreport 基线 |
 | Q06 | 用户可见品牌统一 | done | 2026-11-16：隔离原生菜单已验，Mission摘要收尾合入main `68e6ce2`；[合并CI43842215266](https://github.com/ggggggtm/ZoriDesk/actions/runs/43842215266)普通/race及72项XCTest通过，无跳过 |
-| Q07 | 安装与服务标识迁移 | in_progress | 隔离批与可恢复安装事务`f4bf6cd`均经复核授权合main（分支CI45347800652成功，本次合并CI另验）；签名包完整安装/服务注册/卸载仍未验 |
-| Q08 | 数据路径、凭证与兼容策略 | in_progress | 新根隔离与安装事务保护新旧数据目录已合入；显式非授权设置导出/迁移契约和事务尚未实现，不自动搬旧数据 |
+| Q07 | 安装与服务标识迁移 | in_progress | 隔离批、安装事务与可恢复卸载/服务注销`6df10b2`均经复核授权合main（分支CI47647722214成功，本次合并CI另验）；真实签名包/系统服务实测仍未验 |
+| Q08 | 数据路径、凭证与兼容策略 | in_progress | 新根隔离与安装/卸载事务保护新旧数据目录；显式非授权设置导出/迁移契约和事务尚未实现，不自动搬旧数据 |
 | Q09 | 执行输出限制与回归测试 | done | 2026-10-28 按明确授权复核 b40a0fe 并合入 main；本地与分支 CI 普通/race 各 91 条记录通过无跳过，仅验收 Loopback 有界输出 |
 | Q10 | 取消、超时与资源回收 | done | 2026-10-29 对照下方矩阵确认既定范围已覆盖；main 98181f6 与 CI40870981799，普通/race各107条无跳过 |
 | Q11 | 可选运行工具与启动解耦 | done | 2026-10-30按明确授权复核3516dad并合入main；CI40996224960启动普通/race各449条、Sandbox各107条、macOS六项通过无跳过；合并CI另行确认 |
@@ -143,6 +143,10 @@ Q01、Q02 为 2026-10-13 初始化文档交付；只代表维护文档，不代�
 ### Q07 + Q08：安装标识与数据兼容
 
 这两项先做共同方案，再拆小实现；不要求彼此先完成，避免循环依赖。
+
+2026-12-07授权合并：完整复核`e486e58..6df10b2`全部12文件差异，确认`validate_bundle`逐字不变，本地重跑`bash -n`、`git diff --check`及`internal/productidentity`普通/race测试通过无阻断；准确分支[CI47647722214](https://github.com/ggggggtm/ZoriDesk/actions/runs/47647722214)（`sandbox`与`startup-ui` 92项XCTest）已成功。按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须另行独立核验，确认绿灯后再推进Q08显式非授权设置迁移切片。不执行真实签名安装、系统服务注册或读取真实用户数据，Q07/Q08保持in_progress。
+
+2026-12-06继续代码：确认main `e486e58`自己的[合并CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)（`sandbox`与`startup-ui`）成功后，独立创建`feat/recoverable-app-uninstall`。回归先复现共享库缺少`desktop_uninstall`与Swift缺少`SystemLocalServiceRegistration.defaultPlistName`/`unregister()`；随后扩展共享事务支持`uninstall:active`/`uninstall:committed`收据、阶段暂存、可选服务注销钩子、中断后`--recover`（提交前还原双包，提交后完成清理不复活旧包），在安装器接入`--uninstall`（含`--dry-run`、`validate_bundle`逐字不变），并在`LocalServiceBootstrapper`补齐`unregister()`闭集结果（仅绑定`io.github.ggggggtm.zoridesk.local.daemon.plist`，不触碰Loom服务或用户数据）。本地普通/race启动与事务基线各727条（新增17条卸载测试/子测试）、Sandbox各107条通过无跳过；Swift应用构建及真实`LoomLocalAppCore`普通/TSan探针各9/9通过；macOS门禁保留原81项并追加11项（2项卸载夹具+9项服务注册/注销）共92项，交由分支CI实际执行。详细链路与边界见[验证记录](VERIFICATION.md#q07可恢复的应用卸载与服务注销生命周期2026-12-06)。本批待审不合main，Q07/Q08保持in_progress。
 
 2026-12-06授权合并：完整复核`dc8c4c9..f4bf6cd`全部10文件差异，本地重跑`bash -n`、`git diff --check`及`internal/productidentity`普通/race测试通过无阻断；准确分支[CI45347800652](https://github.com/ggggggtm/ZoriDesk/actions/runs/45347800652)（`sandbox`与`startup-ui`）已成功。按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须另行独立核验，确认绿灯后再继续推进Q07/Q08下一代码切片。不执行真实签名安装、服务注册或读取真实用户数据，Q07/Q08保持in_progress。
 

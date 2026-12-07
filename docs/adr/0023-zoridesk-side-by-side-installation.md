@@ -69,4 +69,8 @@
 
 隔离批已按明确授权合main `dc8c4c9`，其独立[合并CI45344890401](https://github.com/ggggggtm/ZoriDesk/actions/runs/45344890401)普通/race与80项macOS测试实际通过后，继续`feat/recoverable-app-installation`。本批只补安装文件事务，不扩大导入类型或读取旧数据。原签名/架构/归属验证保留；共享事务增加同目标互斥、私有闭集收据、原包目录身份验证和显式`--recover`。恢复受阻必须保留备份，不能因为清理而丢包；未提交恢复旧状态，已提交只完成清理。
 
-Go和macOS夹具使用真实文件操作及中断/并发，但签名验证为明确替身；生产安装器没有跳过签名的选项。这些结果不能代替完整签名安装、服务注册或卸载。旧残留格式、损坏收据、复用PID及恢复过程中被SIGKILL遗留的互斥标记拒绝自动处理，保留证据交由检查；不承诺电源故障安全。详细错误路径、测试和剩余迁移门槛见[验证记录](../../VERIFICATION.md#q07q08可恢复的应用安装事务2026-11-24)。2026-12-06经复核及分支[CI45347800652](https://github.com/ggggggtm/ZoriDesk/actions/runs/45347800652)核验，按维护者明确授权保留历史合入main，合并提交CI另行独立确认；Q07/Q08仍未整项验收。
+Go和macOS夹具使用真实文件操作及中断/并发，但签名验证为明确替身；生产安装器没有跳过签名的选项。这些结果不能代替完整签名安装、服务注册或卸载。旧残留格式、损坏收据、复用PID及恢复过程中被SIGKILL遗留的互斥标记拒绝自动处理，保留证据交由检查；不承诺电源故障安全。详细错误路径、测试和剩余迁移门槛见[验证记录](../../VERIFICATION.md#q07q08可恢复的应用安装事务2026-11-24)。2026-12-06经复核及分支[CI45347800652](https://github.com/ggggggtm/ZoriDesk/actions/runs/45347800652)核验，按维护者明确授权保留历史合入main `e486e58`，其独立合并[CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)通过；Q07/Q08仍未整项验收。
+
+## 卸载与服务注销后续代码（PARTIAL，2026-12-06）
+
+在main `e486e58`合并CI通过后继续`feat/recoverable-app-uninstall`：共享事务新增`desktop_uninstall`与`uninstall:active`/`uninstall:committed`收据，安装器新增`[--dry-run] --uninstall`并逐字保留`validate_bundle`，默认保留用户数据根、拒绝外源/符号链接目标，支持提交前中断恢复原双包与提交后中断收尾清理；Swift侧在`LocalServiceBootstrapper`补齐`unregister()`闭集结果并绑定`io.github.ggggggtm.zoridesk.local.daemon.plist`，不触碰旧Loom服务且保持零`launchctl`/shell依赖。详细检查与限制见[验证记录](../../VERIFICATION.md#q07可恢复的应用卸载与服务注销生命周期2026-12-06)。2026-12-07经复核及分支[CI47647722214](https://github.com/ggggggtm/ZoriDesk/actions/runs/47647722214)核验，按维护者明确授权保留历史合入main，合并提交CI另行独立确认；真实签名包、系统级`SMAppService`及Q08显式设置迁移仍未验收。
