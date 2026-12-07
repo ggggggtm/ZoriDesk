@@ -17,7 +17,7 @@
 ## 明确的能力边界（未覆盖范围）
 
 1. **隔离层级**：`LoopbackBackend` 是宿主机进程，非安全隔离边界；`DockerBackend` 提供共享内核的容器级隔离，**不宣称 VM 级硬件隔离或生产多租户内核逃逸防护**。
-2. **桌面端接线与 UI**：`DockerBackend` 目前在 `internal/sandbox` 与独立 CLI 样例 `cmd/docker-sandbox-demo` 中验证通过，尚未接入 `cmd/loomd` 默认接线与 SwiftUI 后端切换界面；设置迁移引擎尚未接入 SwiftUI 向导弹窗。
+2. **桌面端 UI 边界**：`execution.NewMultiBackendGate` 已支持在 `loopback` 与 `docker` 之间按任务策略路由切换并严格 fail-closed，但 macOS SwiftUI 设置面板尚未提供图形化后端切换开关；设置迁移引擎尚未接入 SwiftUI 向导弹窗。
 3. **打包签名与真实环境 E2E**：尚未执行真实 Developer ID 代码签名打包、宿主系统 `SMAppService` 实装、真实旧 Loom 数据读取与真实模型 API 端到端测试；尚未发布正式版本。
 
 ## 历史记录归档
