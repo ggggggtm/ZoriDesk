@@ -394,4 +394,16 @@ Q12整项完成依据见[TASKS验收矩阵](TASKS.md#q12让诊断可理解可操
 
 限制与下一步：本批在私有临时目录与虚构导出夹具上验证迁移契约与事务，未接入GUI向导弹窗、未读取真实旧Loom目录/数据库/凭证，也不支持自动搬迁加密Vault或授权记录。
 
-2026-12-07授权合并复核：再次完整复核`d259508..90acaea`全部11文件，本地重跑`bash -n`、`git diff --check`与`internal/settingsmigration`普通/race测试通过无阻断；准确分支[CI47743238950](https://github.com/ggggggtm/ZoriDesk/actions/runs/47743238950)（`sandbox`与`startup-ui` 95项XCTest）已成功。本次按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须单独核验，确认绿灯后直接推进Q13 Docker容器沙箱后端契约设计。Q07/Q08按有界夹具与契约范围收口为`done`，真实签名安装、宿主`SMAppService`、GUI向导及全仓E2E仍列为未覆盖边界。
+2026-12-07授权合并复核：再次完整复核`d259508..90acaea`全部11文件，本地重跑`bash -n`、`git diff --check`与`internal/settingsmigration`普通/race测试通过无阻断；准确分支[CI47743238950](https://github.com/ggggggtm/ZoriDesk/actions/runs/47743238950)（`sandbox`与`startup-ui` 95项XCTest）已成功。本次按维护者明确授权保留历史合入main `f7bcf3c`，独立合并[CI47744519368](https://github.com/ggggggtm/ZoriDesk/actions/runs/47744519368)（`sandbox` 3m 14s、`startup-ui` 1m 42s）已通过；Q07/Q08按有界夹具与契约范围收口为`done`，真实签名安装、宿主`SMAppService`、GUI向导及全仓E2E仍列为未覆盖边界。
+
+## Q13：Docker 容器沙箱后端契约与静态校验（2026-12-07）
+
+分支`feat/docker-sandbox-contract`基于已验收main `f7bcf3c`，交付[ADR-0024](docs/adr/0024-docker-sandbox-backend-contract.md)与可执行Go契约/安全策略校验[docker_contract.go](internal/sandbox/docker_contract.go)，不改变现有`SandboxBackend` 7方法接口、`LoopbackBackend`行为或Event Journal schema。先补[docker_contract_test.go](internal/sandbox/docker_contract_test.go)取得真实编译RED后实现。
+
+关键契约与防误用边界：
+
+1. **能力表与显式不支持**：`DockerCapabilities()`仅声明`create`/`exec`/`cancel`/`destroy`，显式省略`pause`/`resume`；调用方必须通过`InspectCapabilities`识别，`Pause`/`Resume`在Q14实现中必须返回`ErrCapabilityUnsupported`，禁止伪装成功或静默回退到宿主机。
+2. **逻辑ID与受管容器零接管**：`DockerContainerName`固定映射`sb-<16hex>` → `zoridesk-sb-<16hex>`，`BuildDockerLabels`写入6个归属标签，`IsManagedDockerContainer`在`Exec`/`Cancel`/`Destroy`前核对`managed=true`、`contract=docker-sandbox-v1`与精确`instance_id`，拒绝误操作同名外源容器（`ErrForeignContainer`）。
+3. **Fail-Closed资源、镜像、挂载、网络与环境校验**：`ValidateDockerContainerConfig`统一强制`@sha256`摘要钉死 + 仓库白名单、`DockerNetworkNone`断网、内存/CPU/PIDs/tmpfs非零上限与禁swap、`Privileged=false` + `ReadOnlyRootfs=true` + 全降权 + `NoNewPrivileges=true` + 非root数值`uid:gid`、仅限规范工作区目录挂载到`/workspace`并拦截宿主机敏感路径与软链逃逸（错误不泄露宿主机路径）、环境变量拦截云/模型/系统前缀及密钥特征、复用64 KiB `loopbackOutputLimit`。同时冻结`DockerClient`窄接口供Q14 fake client单测与受控真实Docker集成测试使用。
+
+检查：冻结代码后，本地`bash scripts/verify-sandbox.sh`与`bash scripts/verify-sandbox.sh --race`各**152**条记录（2包，新增45条Q13契约test/subtest）全部通过无跳过；调用方`TestSandboxWire*`与`TestRedSB2*`及`go.mod`/`go.sum`无变化检查通过。本批未连接真实Docker daemon拉取镜像或启动容器，分支CI推送后单独确认；待评审合入后进入Q14最小执行闭环。

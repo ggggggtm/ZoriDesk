@@ -17,14 +17,14 @@
 | 公开仓库初始化 | 已完成；2026-11-02通过GitHub原生操作脱离Fork网络，地址/ID、12分支SHA及320个可达提交未变，必要来源与许可保留 |
 | 项目介绍 | 已发布 README，提交 510fdc956d74e533eb6b43551e1fffc3d10d24ef |
 | 运行时代码 | Provider凭证回显修复dcc3aa6经再次完整及独立复核，按维护者授权保留历史合入main；Q12按下方既定有界验收关闭，不代表全应用安全审计完成 |
-| 构建、测试、端到端验证 | main `d259508` 的[合并CI47741901862](https://github.com/ggggggtm/ZoriDesk/actions/runs/47741901862)通过（`sandbox` 与 `startup-ui` 92项XCTest均成功）。完整签名安装、GUI/模型E2E及全仓未验证 |
+| 构建、测试、端到端验证 | main `f7bcf3c` 的[合并CI47744519368](https://github.com/ggggggtm/ZoriDesk/actions/runs/47744519368)通过（`sandbox` 与 `startup-ui` 95项XCTest均成功）。完整签名安装、真实Docker容器执行、GUI/模型E2E及全仓未验证 |
 | 用户可见品牌 | Q06已验收并进入main（`done`）。窗口/侧栏离屏渲染、隔离原生菜单与设置/错误文案回归均有证据；Mission卡片、读屏标签及结果页的两个固定阻塞理由已收尾。原始记录、审批、安装与服务标识不变 |
 | 安装/数据隔离代码 | `02dfa07`经2026-11-24完整复核，按明确授权保留历史合入main `dc8c4c9`；新身份、私有根、后台/客户端与安装目标约束同批接通，合并CI独立通过。未安装，Q07/Q08仍未完成 |
 | 安装事务代码 | `f4bf6cd`经2026-12-06完整复核并按授权合入main `e486e58`，独立合并[CI47646699632](https://github.com/ggggggtm/ZoriDesk/actions/runs/47646699632)通过；未执行真实签名安装，Q07/Q08仍未完成 |
 | 卸载与服务注销代码 | `6df10b2`经2026-12-07完整复核并按授权合入main `d259508`，独立合并[CI47741901862](https://github.com/ggggggtm/ZoriDesk/actions/runs/47741901862)通过；未执行真实签名安装或系统服务实测，Q07仍未整项完成 |
-| 显式设置迁移代码 | `90acaea`经2026-12-07完整复核与本地普通/race复验，按维护者明确授权保留历史合入main；交付`zoridesk-settings-export-v1`只读预览、冲突默认保目标、目标锁/备份/原子提交/幂等回执与中断恢复（Go+Swift跨语言对齐）。准确分支[CI47743238950](https://github.com/ggggggtm/ZoriDesk/actions/runs/47743238950)成功，合并CI另验。Q07/Q08按有界夹具契约范围收口（真实签名安装、系统`SMAppService`实测、GUI向导及真实旧数据未验收） |
+| 显式设置迁移代码 | `90acaea`经2026-12-07完整复核并按授权合入main `f7bcf3c`，独立合并[CI47744519368](https://github.com/ggggggtm/ZoriDesk/actions/runs/47744519368)通过；Q07/Q08按有界夹具契约范围收口为`done`（真实签名安装、系统`SMAppService`、GUI向导及真实旧数据仍为未覆盖边界） |
 | 本地开发与提交环境 | 已建立独立 checkout；SSH 认证到正确所有者，仓库级个人提交身份已配置；Q00 记录已真实推送并核对远端 SHA |
-| Docker / Kubernetes 后端 | 后续规划，不能写成已交付能力 |
+| Docker / Kubernetes 后端 | Q13契约候选已在`feat/docker-sandbox-contract`交付（[ADR-0024](docs/adr/0024-docker-sandbox-backend-contract.md) + `internal/sandbox/docker_contract.go` 45条普通/race校验回归）；尚未连接真实Docker daemon执行容器，Q14–Q16仍为后续规划 |
 | 发布版本 | 尚未发布 ZoriDesk 版本 |
 
 ## 能力边界
@@ -38,7 +38,7 @@
 ## 下一步
 
 1. Q00、Q03 经复核并按维护者明确授权合入 main，状态 done；不重复初始化或创建模板。此授权仅针对这两个任务，不改变以后定时维护的分支审查规则。
-2. Q06与Q12保持done。按2026-12-07明确授权完成Q08显式非授权设置迁移（`90acaea`）合入main，Q07/Q08既定有界夹具与契约范围收口为`done`（真实签名安装、宿主`SMAppService`、GUI向导及全仓E2E仍列为未覆盖边界）；先核验本次合并提交自己的CI，确认绿灯后切入**Q13 Docker容器沙箱后端契约设计与可执行校验**，后续分支仍待审不自动合main。
+2. Q06、Q07、Q08与Q12保持done（Q07/Q08为有界夹具与契约验收）；`f7bcf3c`独立合并[CI47744519368](https://github.com/ggggggtm/ZoriDesk/actions/runs/47744519368)通过后，Q13 Docker容器沙箱契约与可执行校验已在`feat/docker-sandbox-contract`待审，[验证链路](VERIFICATION.md#q13docker-容器沙箱后端契约与静态校验2026-12-07)记录契约范围与未覆盖边界。审查合入Q13后进入Q14 Docker最小执行闭环（fake client单测 + 受控Docker集成测试），不自动合main。
 3. Q04 随代码和测试同步补充真实路径与关键函数；原有验收、安全边界和分支审查规则保持不变。
 4. 执行前检查实际分支、未提交改动和待审查工作；有未完成任务先收尾，不机械开始新任务。
 
