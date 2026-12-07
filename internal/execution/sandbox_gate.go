@@ -2,6 +2,7 @@ package execution
 
 import (
 	"context"
+	"sort"
 
 	"loom-pi-rebuild/internal/sandbox"
 )
@@ -21,22 +22,77 @@ type SandboxGate interface {
 	BackendAvailable(context.Context, string) (bool, error)
 }
 
-// BackendGate is the default product gate: policy is resolved by a caller
-// supplied function (e.g. from a Job profile or experimental config) and
-// availability is decided by the backend's InspectCapabilities. A backend
-// that does not advertise the requested capability is treated as unavailable,
-// which makes Required policies fail closed.
+// BackendGate routes per-Job sandbox policies across one or more mounted
+// SandboxBackend instances (for example, "loopback" and "docker").
+// Availability is decided by the selected backend's InspectCapabilities; a
+// missing or unhealthy target backend always fails closed and never falls back
+// to another mounted backend or host execution.
 type BackendGate struct {
-	backend sandbox.SandboxBackend
-	resolve func(context.Context, string) (SandboxPolicy, error)
-	name    string
+	backends    map[string]sandbox.SandboxBackend
+	defaultName string
+	resolve     func(context.Context, string) (SandboxPolicy, error)
 }
 
+// NewBackendGate constructs a single-backend gate mounting backend as
+// "loopback" for backward compatibility with existing callers.
 func NewBackendGate(
 	backend sandbox.SandboxBackend,
 	resolve func(context.Context, string) (SandboxPolicy, error),
 ) *BackendGate {
-	return &BackendGate{backend: backend, resolve: resolve, name: "loopback"}
+	var backends map[string]sandbox.SandboxBackend
+	if backend != nil {
+		backends = map[string]sandbox.SandboxBackend{"loopback": backend}
+	}
+	return NewMultiBackendGate(backends, "loopback", resolve)
+}
+
+// NewMultiBackendGate constructs a fail-closed policy gate over named sandbox
+// backends (such as "loopback" and "docker"). The input map is cloned
+// defensively, ignoring empty names and nil backends.
+func NewMultiBackendGate(
+	backends map[string]sandbox.SandboxBackend,
+	defaultBackend string,
+	resolve func(context.Context, string) (SandboxPolicy, error),
+) *BackendGate {
+	cloned := make(map[string]sandbox.SandboxBackend, len(backends))
+	for name, b := range backends {
+		if name == "" || b == nil {
+			continue
+		}
+		cloned[name] = b
+	}
+	return &BackendGate{
+		backends:    cloned,
+		defaultName: defaultBackend,
+		resolve:     resolve,
+	}
+}
+
+// MountedBackends returns the sorted names of all mounted sandbox backends.
+func (gate *BackendGate) MountedBackends() []string {
+	names := make([]string, 0, len(gate.backends))
+	for name := range gate.backends {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+// SelectBackend resolves the mounted backend matching backendName, or
+// defaultName when backendName is empty. Unknown or unmounted names fail closed.
+func (gate *BackendGate) SelectBackend(backendName string) (string, sandbox.SandboxBackend, bool) {
+	target := backendName
+	if target == "" {
+		target = gate.defaultName
+	}
+	if target == "" {
+		return "", nil, false
+	}
+	backend, ok := gate.backends[target]
+	if !ok || backend == nil {
+		return "", nil, false
+	}
+	return target, backend, true
 }
 
 func (gate *BackendGate) ResolvePolicy(ctx context.Context, jobID string) (SandboxPolicy, error) {
@@ -47,18 +103,13 @@ func (gate *BackendGate) ResolvePolicy(ctx context.Context, jobID string) (Sandb
 }
 
 func (gate *BackendGate) BackendAvailable(ctx context.Context, backendName string) (bool, error) {
-	if gate.backend == nil {
+	_, backend, ok := gate.SelectBackend(backendName)
+	if !ok {
 		return false, nil
 	}
-	capabilities, err := gate.backend.InspectCapabilities(ctx)
+	capabilities, err := backend.InspectCapabilities(ctx)
 	if err != nil {
 		return false, err
-	}
-	// The policy may require a specific mounted backend by name; an unknown
-	// or unmounted backend is unavailable (fail closed). The capability
-	// inspection additionally proves the backend can actually execute.
-	if backendName != "" && gate.name != backendName {
-		return false, nil
 	}
 	return containsCapability(capabilities.Supported, "exec"), nil
 }

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,5 +166,87 @@ func TestSandboxWireLoopbackMountedExecutes(t *testing.T) {
 	result := wireSandboxProposal(t, adapter, store)
 	if result.Result.Verdict != permissions.VerdictAllow || result.Result.ExitCode != 0 {
 		t.Fatalf("mounted loopback must allow: %+v", result.Result)
+	}
+}
+
+type stubWireDockerClient struct {
+	pingErr error
+}
+
+func (c *stubWireDockerClient) Ping(context.Context) error { return c.pingErr }
+func (c *stubWireDockerClient) InspectByName(context.Context, string) (sandbox.DockerContainerSummary, bool, error) {
+	return sandbox.DockerContainerSummary{}, false, nil
+}
+func (c *stubWireDockerClient) CreateContainer(context.Context, string, map[string]string, sandbox.DockerContainerConfig) (string, error) {
+	return "cid-wire", nil
+}
+func (c *stubWireDockerClient) StartContainer(context.Context, string) error { return nil }
+func (c *stubWireDockerClient) ExecInContainer(context.Context, sandbox.DockerExecSpec) (int, error) {
+	return 0, nil
+}
+func (c *stubWireDockerClient) KillContainerExec(context.Context, string) error     { return nil }
+func (c *stubWireDockerClient) RemoveContainer(context.Context, string, bool) error { return nil }
+
+// TestSandboxWireMultiBackendSwitchesBetweenLoopbackAndDocker verifies that
+// BackendGate routes per-Job policy between mounted loopback and docker
+// backends over the full IPC execution path and fails closed when docker is
+// unavailable rather than silently falling back to loopback.
+func TestSandboxWireMultiBackendSwitchesBetweenLoopbackAndDocker(t *testing.T) {
+	loopback, err := sandbox.NewLoopbackBackend(t.TempDir(), 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wsRoot, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj := filepath.Join(wsRoot, "proj")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dockerClient := &stubWireDockerClient{}
+	dockerBackend, err := sandbox.NewDockerBackend(dockerClient, sandbox.DockerBackendOptions{
+		Image:                "alpine@sha256:" + strings.Repeat("b", 64),
+		AllowedRepos:         []string{"alpine"},
+		AllowedWorkspaceRoot: wsRoot,
+		Mounts:               []sandbox.DockerMount{{HostPath: proj, ContainerPath: sandbox.DockerWorkspaceRoot, ReadOnly: true}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	targetBackend := sandbox.DockerBackendName
+	gate := execution.NewMultiBackendGate(
+		map[string]sandbox.SandboxBackend{
+			"loopback":                loopback,
+			sandbox.DockerBackendName: dockerBackend,
+		},
+		"loopback",
+		func(context.Context, string) (execution.SandboxPolicy, error) {
+			return execution.SandboxPolicy{Required: true, Backend: targetBackend}, nil
+		},
+	)
+
+	// 1. Docker selected and healthy -> allowed.
+	adapter1, store1 := buildSandboxWireFixture(t, gate)
+	resDockerOK := wireSandboxProposal(t, adapter1, store1)
+	if resDockerOK.Result.Verdict != permissions.VerdictAllow || resDockerOK.Result.ExitCode != 0 {
+		t.Fatalf("healthy docker policy must allow: %+v", resDockerOK.Result)
+	}
+
+	// 2. Docker daemon unavailable -> fails closed even though loopback is mounted.
+	dockerClient.pingErr = sandbox.ErrDockerDaemonUnavailable
+	adapter2, store2 := buildSandboxWireFixture(t, gate)
+	resDockerDown := wireSandboxProposal(t, adapter2, store2)
+	if resDockerDown.Result.Verdict != permissions.VerdictDeny || resDockerDown.Result.ExitCode != 0 {
+		t.Fatalf("unavailable docker must fail closed without loopback fallback: %+v", resDockerDown.Result)
+	}
+
+	// 3. Policy switches to loopback -> executes cleanly while docker remains down.
+	targetBackend = "loopback"
+	adapter3, store3 := buildSandboxWireFixture(t, gate)
+	resLoopback := wireSandboxProposal(t, adapter3, store3)
+	if resLoopback.Result.Verdict != permissions.VerdictAllow || resLoopback.Result.ExitCode != 0 {
+		t.Fatalf("policy switch to loopback must allow: %+v", resLoopback.Result)
 	}
 }

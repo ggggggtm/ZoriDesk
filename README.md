@@ -27,7 +27,8 @@ ZoriDesk 将多 Agent 对话、显式团队确认、权限与凭证隔离、事�
   - 默认 `--network none` 断网、`--read-only` 根文件系统、`/tmp` 有界 `noexec,nosuid,nodev` tmpfs、`--cap-drop ALL`、`no-new-privileges:true`、非 root 数值 UID/GID（`65532:65532`）；
   - 规范工作区路径白名单校验（拦截 `/`、`/etc`、`docker.sock`、`.ssh`、应用数据根与软链逃逸，错误不泄露宿主路径）；
   - 6 项受管标签（`io.github.ggggggtm.zoridesk.*`）防接管外源容器；`Pause`/`Resume` 显式返回 `ErrCapabilityUnsupported`，绝不静默回退宿主机。
-- **零第三方依赖实现与真容器实测**（[docker_backend.go](internal/sandbox/docker_backend.go)、[docker_cli_client.go](internal/sandbox/docker_cli_client.go)、[docker_boundary.go](internal/sandbox/docker_boundary.go)）：
+- **零第三方依赖实现、双后端策略切换与真容器实测**（[docker_backend.go](internal/sandbox/docker_backend.go)、[docker_cli_client.go](internal/sandbox/docker_cli_client.go)、[docker_boundary.go](internal/sandbox/docker_boundary.go)、[sandbox_gate.go](internal/execution/sandbox_gate.go)）：
+  - `execution.NewMultiBackendGate` 支持按任务策略在 `loopback` 与 `docker` 后端之间路由切换，目标后端不可用时严格 fail-closed，绝不跨后端静默回退；
   - 在 Colima / Docker Engine `28.4.0`（Linux `6.8.0-64-generic`，cgroup v2）上通过 `-tags=docker_integration -race` 实测 `memory.max`、`memory.swap.max=0`、`pids.max`、`cpu.max`、`/tmp` 超限拒绝、断网、零宿主凭据继承、中途 `Cancel` 与全局 `docker ps -aq` 零残留。
   - 提供免模型凭据、可一键复现的治理演示程序 [cmd/docker-sandbox-demo](cmd/docker-sandbox-demo/main.go) 与实测指南 [DOCKER-SANDBOX-DEMO.md](docs/DOCKER-SANDBOX-DEMO.md)。
 - **远端 Kubernetes 沙箱评估**（[ADR-0025](docs/adr/0025-kubernetes-sandbox-evaluation.md)）：从生命周期、调度延迟、RBAC/凭证、CNI `NetworkPolicy`、工作区同步与孤儿清理 6 个维度对比直接 `Job`/`Pod` 与开源 Agent Sandbox CRD，明确当前阶段暂不实现的前提边界。
@@ -147,7 +148,7 @@ ZoriDesk 基于开源项目 [tttboy123/loom](https://github.com/tttboy123/loom)�
 | --- | --- |
 | **上游继承基础** | 桌面壳与本地 UDS IPC 框架、Harness Gateway 协议、团队编排/权限/事件日志核心模型与 `SandboxBackend` 7 能力接口（为保持升级兼容，沿用 `cmd/loomd` 与 Go module 名，详见 [ADR-0023](docs/adr/0023-zoridesk-side-by-side-installation.md)）。上游历史文档已归档在 [docs/archive/upstream/](docs/archive/upstream/)。 |
 | **ZoriDesk 独立演进** | 基于基线完成 **80+ 次独立提交（`+14.7k` 行代码与测试）**：零跳过双平台 CI 与 `internal/testreport`、64 KiB 环形尾缓冲 `outputTail`、有序管道暂停/恢复与进程组回收、创建失败清理重试、可选运行工具降级启动、日志/Provider 凭证脱敏与诊断导出加固、桌面品牌统一、可恢复安装/卸载事务与 Go/Swift 设置迁移引擎、完整 `DockerBackend` + 真容器边界实测与免凭据 Demo、Kubernetes 接入评估与端到端架构指南。 |
-| **当前明确边界（未覆盖）** | ① `LoopbackBackend` 为宿主机进程，**非安全隔离**；`DockerBackend` 为共享 Linux/Colima 内核的容器级隔离，**不宣称 VM 级或生产多租户内核逃逸隔离**；② `DockerBackend` 目前已在 `internal/sandbox` 与独立 Demo 跑通，尚未接入 `cmd/loomd` 默认接线与 SwiftUI 切换界面；③ 真实 Developer ID 代码签名打包、宿主系统 `SMAppService` 实装、GUI 设置迁移向导与真实模型 API 端到端测试尚未执行；④ 尚未发布正式 Release 版本。 |
+| **当前明确边界（未覆盖）** | ① `LoopbackBackend` 为宿主机进程，**非安全隔离**；`DockerBackend` 为共享 Linux/Colima 内核的容器级隔离，**不宣称 VM 级或生产多租户内核逃逸隔离**；② `BackendGate` 已支持 `loopback`/`docker` 按策略路由切换，但 macOS SwiftUI 设置界面尚未提供图形化切换开关；③ 真实 Developer ID 代码签名打包、宿主系统 `SMAppService` 实装、GUI 设置迁移向导与真实模型 API 端到端测试尚未执行；④ 尚未发布正式 Release 版本。 |
 
 ## License
 
