@@ -12,15 +12,15 @@ Natural language may propose an Agent or Team. Only versioned contracts, policy,
 
 The maintenance target is ggggggtm/ZoriDesk; the default branch is main. Upstream tttboy123/loom is reference material, not an authorized write target.
 
-Read [STATUS.md](STATUS.md) for current ZoriDesk facts and [TASKS.md](TASKS.md) for the active queue. Inherited docs/CURRENT.md, PROGRESS.md, CHANGELOG.md, .loom-drafts/ and .loom-evidence/ describe upstream history unless explicitly revalidated and labeled otherwise. Their workspace paths, accepted slices and release claims do not establish this fork's current identity or verification.
+Read [STATUS.md](STATUS.md) for current ZoriDesk facts and [TASKS.md](TASKS.md) for the roadmap overview. Inherited upstream documents under [docs/archive/upstream/](docs/archive/upstream/), `docs/CURRENT.md`, and `.loom-evidence/` describe upstream history unless explicitly revalidated and labeled otherwise. Their workspace paths, accepted slices and release claims do not establish this repository's current identity or verification.
 
 Before local writes, resolve the physical working directory, Git top-level, remote, branch and existing changes. Compare with the selected ZoriDesk task. Before web or connector writes, verify the repository URL, authenticated identity and write permission for that channel. A logged-in browser does not authenticate a connector or CLI. Stop on mismatch; do not create a substitute repository or use an unrelated checkout.
 
 ## Load only what the task needs
 
-Codex already receives the applicable AGENTS.md chain. Do not reopen it merely to start a task. Before modifying a subtree, read its closest scoped AGENTS.md if not already supplied, then only the relevant contract, ADR, architecture section and tests.
+Before modifying a subtree, read its closest scoped AGENTS.md if present, then only the relevant contract, ADR, architecture section and tests.
 
-Do not preload all plans, logs or archives. Current code and live verification outrank prose. Accepted ADRs explain durable design; TECH-PLAN.md describes the inherited Phase 1 contract, not new ZoriDesk progress. Root repository identity and the user's authorization boundary take precedence over stale upstream destinations in scoped guides.
+Do not preload all plans, logs or archives. Current code and live verification outrank prose. Accepted ADRs explain durable design; archived `docs/archive/upstream/TECH-PLAN.md` describes the inherited Phase 1 contract, not new ZoriDesk progress. Root repository identity and the user's authorization boundary take precedence over stale upstream destinations in scoped guides.
 
 ## Invariants
 
@@ -46,14 +46,12 @@ Do not preload all plans, logs or archives. Current code and live verification o
 - Only public upstream and this project's material may be used in public contributions. Never copy employer/internal code, documents, credentials or private work data.
 - Do not install dependencies, call paid models, deploy, publish releases, alter credentials/permissions or connect production systems without the required user authorization.
 
-## Scheduled maintenance
+## Branch and review workflow
 
-- Follow TASKS.md dependencies and resume unfinished work before selecting one new small item. Multiple runs may be needed for one item; no useful change means no commit.
-- Use descriptive `<type>/<short-kebab-case-topic>` branches, with type feat, fix, docs, refactor, test, chore or perf; e.g. `fix/runtime-diagnostics`. Do not add codex/ or queue IDs such as q12 to new branch names. Queue IDs remain in TASKS.md and acceptance records. Preserve historical branch references; do not rename or delete existing branches without separate authorization. User-authorized maintenance may push scoped, verified work to this repository's improvement branch for review, but must not automatically merge or push scheduled changes directly to main.
-- Direct user-requested initialization changes may follow the explicitly approved submission path; that exception does not authorize future automatic main updates.
-- Never write to upstream or another user's repository under this maintenance authorization. Do not automatically sync all upstream changes or modify the personal profile repository.
-- Keep STATUS and TASKS consistent with actual results. A pushed branch is review, not done; done requires acceptance and inclusion in main. Record branch/commit, checks, limitations and next action without exposing sensitive logs.
-- Commits use actual completion time and accurately describe one logical change. Follow the applicable commit skill when available; prefer type(scope): concise action, with a body for nontrivial changes.
+- Use descriptive `<type>/<short-kebab-case-topic>` branches (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, or `perf`; e.g. `fix/runtime-diagnostics`).
+- Push scoped, verified work to a feature/fix/docs branch and verify CI before merging into `main`.
+- Never write to upstream or another repository. Keep [STATUS.md](STATUS.md), [TASKS.md](TASKS.md), and [VERIFICATION.md](VERIFICATION.md) consistent with actual verified results.
+- Commits use actual completion time and follow Conventional Commits (`type(scope): concise summary`).
 
 The inherited detailed workflow and verification references are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Documentation subtree rules are in [docs/AGENTS.md](docs/AGENTS.md). Review their commands and destinations against current code before use.
 
