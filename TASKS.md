@@ -26,13 +26,13 @@
 | Q05 | 无真实账号的测试基线与 CI | done | 2026-10-28 按授权复核 0b9e1ff 并合入 main；本地与分支 CI 普通/race 各 55 个事件通过，无跳过；限定 sandbox/testreport 基线 |
 | Q06 | 用户可见品牌统一 | done | 2026-11-16：隔离原生菜单已验，Mission摘要收尾合入main `68e6ce2`；[合并CI43842215266](https://github.com/ggggggtm/ZoriDesk/actions/runs/43842215266)普通/race及72项XCTest通过，无跳过 |
 | Q07 | 安装与服务标识迁移 | done | 2026-12-07按有界夹具契约收口：隔离批(`dc8c4c9`)、可恢复安装事务(`e486e58`)与卸载/服务注销(`d259508`)均已合main且合并CI通过；真实签名包/宿主`SMAppService`实测保留为未覆盖边界 |
-| Q08 | 数据路径、凭证与兼容策略 | done | 2026-12-07按授权复核`90acaea`合main（分支CI47743238950成功，合并CI另验）：新根/Vault隔离与显式非授权设置迁移契约/事务均已覆盖；GUI迁移向导与真实旧数据保留为未覆盖边界 |
+| Q08 | 数据路径、凭证与兼容策略 | done | 2026-12-07按授权复核`90acaea`合入main `f7bcf3c`且合并[CI47744519368](https://github.com/ggggggtm/ZoriDesk/actions/runs/47744519368)成功：新根/Vault隔离与显式非授权设置迁移契约/事务均已覆盖；GUI迁移向导与真实旧数据保留为未覆盖边界 |
 | Q09 | 执行输出限制与回归测试 | done | 2026-10-28 按明确授权复核 b40a0fe 并合入 main；本地与分支 CI 普通/race 各 91 条记录通过无跳过，仅验收 Loopback 有界输出 |
 | Q10 | 取消、超时与资源回收 | done | 2026-10-29 对照下方矩阵确认既定范围已覆盖；main 98181f6 与 CI40870981799，普通/race各107条无跳过 |
 | Q11 | 可选运行工具与启动解耦 | done | 2026-10-30按明确授权复核3516dad并合入main；CI40996224960启动普通/race各449条、Sandbox各107条、macOS六项通过无跳过；合并CI另行确认 |
 | Q12 | 可操作的诊断与脱敏 | done | dcc3aa6经授权再次review并合入main；分支CI41408923302普通/race各625条、Sandbox各107条及macOS28项无skip，本次合并CI另验；仅关闭下方既定有界验收 |
-| Q13 | Docker 后端契约设计 | ready | Q09、Q10与Q07/Q08有界收口已完成；合并CI绿灯后直接开始 |
-| Q14 | Docker 最小执行闭环 | backlog | Q13；Docker 环境可用 |
+| Q13 | Docker 后端契约设计 | done | 2026-12-07按授权复核`523720c`合入main（分支CI47745369297成功，合并CI另验）：ADR-0024与45条契约普通/race回归入库 |
+| Q14 | Docker 最小执行闭环 | ready | Q13已合入；合并CI绿灯后直接开始（fake client单测 + 受控Docker集成） |
 | Q15 | Docker 资源边界与故障验证 | backlog | Q14 |
 | Q16 | Kubernetes 接入评估 | backlog | Q15；另行确认实现范围 |
 
@@ -280,6 +280,10 @@ Agent Input导出不列作本轮必须补完缺陷：现有规则和测试明确
 - 验收：错误映射有测试；日志无凭证明文；取消和超时状态与 Q10 一致。
 
 ### Q13：Docker 后端契约
+
+**最新结论（2026-12-07）：done。** 完整复核 `f7bcf3c..523720c` 全部 7 文件、本地重跑 `internal/sandbox` 普通/race（152 条记录无跳过）及准确分支 [CI47745369297](https://github.com/ggggggtm/ZoriDesk/actions/runs/47745369297) 成功后，按维护者明确授权保留历史合入 main（合并 CI 另行独立确认，绿灯后直接开始 Q14）。
+
+2026-12-07 契约与可执行校验候选：确认 main `f7bcf3c` 自己的[合并CI47744519368](https://github.com/ggggggtm/ZoriDesk/actions/runs/47744519368)（`sandbox` 与 `startup-ui` 95 项 XCTest）通过后，独立创建 `feat/docker-sandbox-contract`。先写 `internal/sandbox/docker_contract_test.go` 取得真实编译 RED，再交付 [ADR-0024](docs/adr/0024-docker-sandbox-backend-contract.md) 与可执行契约/校验 [docker_contract.go](internal/sandbox/docker_contract.go)：明确 7 能力接口映射、逻辑 ID 与 `zoridesk-sb-<16hex>` 受管归属标签零接管不变量、`Pause`/`Resume` 在 `DockerCapabilities()` 中显式缺省且必须返回 `ErrCapabilityUnsupported`（禁止伪装成功或静默回退宿主机）、仓库白名单 + `@sha256` 镜像钉死、CPU/内存/PIDs/tmpfs 非零限额、非 root + 只读根 + 全降权、工作区白名单挂载防越界/防软链逃逸、默认 `none` 断网、凭证/密钥环境变量零继承拦截、复用 Q09 64 KiB `outputTail` 与 Q14 `DockerClient` 窄接口边界。本地 `verify-sandbox.sh` 普通与 race 各 **152** 条（新增 45 条契约测试/子测试）通过无跳过；本批未连接真实 Docker daemon 执行容器，待评审合入后进入 Q14。详见[验证记录](VERIFICATION.md#q13docker-容器沙箱后端契约与静态校验2026-12-07)。
 
 - 对照现有接口设计 Create/Exec/Cancel/Destroy 的输入输出、逻辑沙箱 ID 与容器 ID 映射、并发与幂等。
 - 明确镜像来源、资源限制、挂载允许范围、网络默认策略、凭证注入和输出限制。
