@@ -31,8 +31,8 @@
 | Q10 | 取消、超时与资源回收 | done | 2026-10-29 对照下方矩阵确认既定范围已覆盖；main 98181f6 与 CI40870981799，普通/race各107条无跳过 |
 | Q11 | 可选运行工具与启动解耦 | done | 2026-10-30按明确授权复核3516dad并合入main；CI40996224960启动普通/race各449条、Sandbox各107条、macOS六项通过无跳过；合并CI另行确认 |
 | Q12 | 可操作的诊断与脱敏 | done | dcc3aa6经授权再次review并合入main；分支CI41408923302普通/race各625条、Sandbox各107条及macOS28项无skip，本次合并CI另验；仅关闭下方既定有界验收 |
-| Q13 | Docker 后端契约设计 | done | 2026-12-07按授权复核`523720c`合入main（分支CI47745369297成功，合并CI另验）：ADR-0024与45条契约普通/race回归入库 |
-| Q14 | Docker 最小执行闭环 | ready | Q13已合入；合并CI绿灯后直接开始（fake client单测 + 受控Docker集成） |
+| Q13 | Docker 后端契约设计 | done | 2026-12-07按授权复核`523720c`合入main `22f07d4`且合并[CI47765051477](https://github.com/ggggggtm/ZoriDesk/actions/runs/47765051477)成功：ADR-0024与45条契约普通/race回归入库 |
+| Q14 | Docker 最小执行闭环 | review | `feat/docker-minimal-execution`交付`DockerBackend`+`DockerCLIClient`：fake client普通/race（Sandbox基线163条无跳过）+ Colima/Docker 28.4.0受控真容器集成测试（`-race`）通过且零残留；待评审合入 |
 | Q15 | Docker 资源边界与故障验证 | backlog | Q14 |
 | Q16 | Kubernetes 接入评估 | backlog | Q15；另行确认实现范围 |
 
@@ -291,6 +291,8 @@ Agent Input导出不列作本轮必须补完缺陷：现有规则和测试明确
 - 验收：包含正常/失败/回收流程、威胁边界和测试计划，方案审查完成再实现。
 
 ### Q14：Docker 最小执行闭环
+
+2026-12-07 最小执行闭环候选：确认 main `22f07d4` 自己的[合并CI47765051477](https://github.com/ggggggtm/ZoriDesk/actions/runs/47765051477)（`sandbox` 与 `startup-ui` 95 项 XCTest）成功后，独立创建 `feat/docker-minimal-execution`。先写 `internal/sandbox/docker_backend_test.go` 取得真实编译 RED，再实现 [docker_backend.go](internal/sandbox/docker_backend.go)（完整 7 能力 `DockerBackend`：复用 64 KiB `outputTail`、处理镜像/daemon 不可用、半途启动失败自动清理与 `Controller.Reconcile` 重试、超时返回 124 与取消清理、并发执行拒绝、外源容器零接管与零误删、`Pause`/`Resume` 返回 `ErrCapabilityUnsupported`）、[docker_cli_client.go](internal/sandbox/docker_cli_client.go)（零三方依赖、`--pull never` 与全部 Q13 安全标志直传 `docker` 参数切片）及受控真容器集成测试 [docker_integration_test.go](internal/sandbox/docker_integration_test.go)（`//go:build docker_integration`）。本地 `verify-sandbox.sh` 普通与 race 各 **163** 条（新增 11 条 `DockerBackend`/`DockerCLIClient` test/subtest）通过无跳过；本地 Colima/Docker 28.4.0（`arm64/linux`，本地缓存公开镜像 `alpine@sha256:28bd5fe8...`，未拉取网络镜像）实跑 `-tags=docker_integration -race` 1.52s 通过，验证非 root UID `65532`、只读工作区挂载、退出码 0/7、`Pause` 拒绝、超时 124、`Controller.Reconcile` 销毁及全局 `docker ps -aq` 零残留。详见[验证记录](VERIFICATION.md#q14docker-最小执行闭环与受控容器集成2026-12-07)。本批待审不合 main，审查合入后进入 Q15。
 
 - 先做单沙箱创建、执行命令、取消和销毁，复用输出上限和错误语义。
 - 处理镜像不可用、daemon 不可用、创建到一半失败、超时、重试和清理。

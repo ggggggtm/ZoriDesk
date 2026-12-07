@@ -408,4 +408,18 @@ Q12整项完成依据见[TASKS验收矩阵](TASKS.md#q12让诊断可理解可操
 
 检查：冻结代码后，本地`bash scripts/verify-sandbox.sh`与`bash scripts/verify-sandbox.sh --race`各**152**条记录（2包，新增45条Q13契约test/subtest）全部通过无跳过；调用方`TestSandboxWire*`与`TestRedSB2*`及`go.mod`/`go.sum`无变化检查通过。本批未连接真实Docker daemon拉取镜像或启动容器。
 
-2026-12-07授权合并复核：再次完整复核`f7bcf3c..523720c`全部7文件，本地重跑`internal/sandbox`普通/race通过无阻断；准确分支[CI47745369297](https://github.com/ggggggtm/ZoriDesk/actions/runs/47745369297)（`sandbox`与`startup-ui` 95项XCTest）已成功。按维护者明确授权保留历史合入main，已审源码、测试与锁文件不变；合并提交CI须单独核验，确认绿灯后直接推进Q14 Docker最小执行闭环。Q13状态`done`。
+2026-12-07授权合并复核：再次完整复核`f7bcf3c..523720c`全部7文件，本地重跑`internal/sandbox`普通/race通过无阻断；准确分支[CI47745369297](https://github.com/ggggggtm/ZoriDesk/actions/runs/47745369297)（`sandbox`与`startup-ui` 95项XCTest）已成功。按维护者明确授权保留历史合入main `22f07d4`，独立合并[CI47765051477](https://github.com/ggggggtm/ZoriDesk/actions/runs/47765051477)（`sandbox` 2m 51s、`startup-ui` 2m 24s）已通过；Q13状态`done`。
+
+## Q14：Docker 最小执行闭环与受控容器集成（2026-12-07）
+
+分支`feat/docker-minimal-execution`基于已验收main `22f07d4`，实现[ADR-0024](docs/adr/0024-docker-sandbox-backend-contract.md)冻结的Docker最小执行闭环，不修改`SandboxBackend`接口、`LoopbackBackend`或依赖锁文件。先补[docker_backend_test.go](internal/sandbox/docker_backend_test.go)取得真实编译RED后实现。
+
+实现链路：
+
+1. [docker_backend.go](internal/sandbox/docker_backend.go)：`NewDockerBackend`强制校验契约并应用安全默认值；`InspectCapabilities`带超时探测`Ping`（不可用返回`ErrDockerDaemonUnavailable`）；`Create`检查受管归属标签防止接管外源容器（`ErrForeignContainer`），创建成功但启动失败时以独立有界超时自动清理，若清理也失败则返回联合错误交由`Controller.Reconcile`重试；`Exec`拒绝同实例并发执行（`ErrDockerExecInProgress`），合并stdout/stderr到Q09固定64 KiB `outputTail`，超时返回退出码`124`+`context.DeadlineExceeded`并调用`KillContainerExec`；`Cancel`与`Destroy`均先核对归属标签、收敛活动执行并幂等清理；`Pause`/`Resume`直接返回`ErrCapabilityUnsupported`。
+2. [docker_cli_client.go](internal/sandbox/docker_cli_client.go)：`DockerCLIClient`零外部依赖直接传参调用`docker`二进制（无宿主shell拼接）；`BuildDockerCreateArgs`强制`--pull never`、`--network none`、`--read-only`、`--cap-drop ALL`、`--security-opt no-new-privileges:true`、`--user`非root、`--init`、`--memory`/`--memory-swap`/`--cpus`/`--pids-limit`/`--tmpfs`与6项受管标签；`classifyDockerCLIError`将常见daemon、镜像与挂载拒绝映射为类型化错误。
+3. [docker_integration_test.go](internal/sandbox/docker_integration_test.go)（`//go:build docker_integration`）：受控真容器集成测试，默认CI（`verify-sandbox.sh`）无skip运行fake client全套单测，本机/受控Docker环境通过显式build tag执行真容器验证。
+
+检查：冻结代码后，本地`bash scripts/verify-sandbox.sh`与`bash scripts/verify-sandbox.sh --race`各**163**条记录（2包，新增11条`DockerBackend`/`DockerCLIClient` test/subtest）全部通过无跳过；调用方`TestSandboxWire*`与`TestRedSB2*`及`go.mod`/`go.sum`无变化通过。本机Colima/Docker 28.4.0（`arm64/linux`，使用本地已缓存公开镜像`alpine@sha256:28bd5fe8...`，零网络拉取）实跑`go test -tags=docker_integration -race -v -count=1 ./internal/sandbox -run '^TestDockerLive'`在1.52s内通过，实证非root UID `65532`、只读工作区挂载、退出码`0`/`7`、`Pause`拒绝、`sleep 30` 500ms超时返回`124`、`Controller.Reconcile`销毁以及全局`docker ps -aq --filter label=io.github.ggggggtm.zoridesk.managed=true`输出为空（零残留容器）。
+
+限制与下一步：本次真容器测试证明了单容器最小闭环与零残留，但不等于Q15完整CPU/内存/PID压测、网络外联实测或VM级强隔离；GitHub Actions Linux runner默认不启用`docker_integration`标签，仅执行163条普通/race与既有启动/macOS门禁。本分支待用户审查，不自动合main；验收合入后进入Q15边界实测与无真实凭证可展示样例。
