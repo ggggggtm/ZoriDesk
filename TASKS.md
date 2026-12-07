@@ -32,8 +32,8 @@
 | Q11 | 可选运行工具与启动解耦 | done | 2026-10-30按明确授权复核3516dad并合入main；CI40996224960启动普通/race各449条、Sandbox各107条、macOS六项通过无跳过；合并CI另行确认 |
 | Q12 | 可操作的诊断与脱敏 | done | dcc3aa6经授权再次review并合入main；分支CI41408923302普通/race各625条、Sandbox各107条及macOS28项无skip，本次合并CI另验；仅关闭下方既定有界验收 |
 | Q13 | Docker 后端契约设计 | done | 2026-12-07按授权复核`523720c`合入main `22f07d4`且合并[CI47765051477](https://github.com/ggggggtm/ZoriDesk/actions/runs/47765051477)成功：ADR-0024与45条契约普通/race回归入库 |
-| Q14 | Docker 最小执行闭环 | done | 2026-12-07按授权复核`e439d79`合入main（分支CI47766272037成功，合并CI另验）：fake client普通/race（163条无跳过）+ Colima/Docker 28.4.0受控真容器实测通过且零残留 |
-| Q15 | Docker 资源边界与故障验证 | ready | Q14已合入；合并CI绿灯后直接开始 |
+| Q14 | Docker 最小执行闭环 | done | 2026-12-07按授权复核`e439d79`合入main `e60692c`且合并[CI47770402191](https://github.com/ggggggtm/ZoriDesk/actions/runs/47770402191)成功：fake client普通/race（163条无跳过）+ Colima/Docker 28.4.0受控真容器实测通过且零残留 |
+| Q15 | Docker 资源边界与故障验证 | review | 2026-12-07已在`feat/docker-boundary-verification`交付能力矩阵、19条离线边界单测（总182条无跳过）、Colima/Docker 28.4.0 cgroup v2/断网/只读/降权/零凭据/取消实测与免凭据Demo（零残留），待分支CI核验与审查，不自动合main |
 | Q16 | Kubernetes 接入评估 | backlog | Q15；另行确认实现范围 |
 
 Q01、Q02 为 2026-10-13 初始化文档交付；只代表维护文档，不代表运行能力验证。后续任务更新应填分支/提交、检查结果、未覆盖项及下一步，不只改勾选框。
@@ -292,7 +292,7 @@ Agent Input导出不列作本轮必须补完缺陷：现有规则和测试明确
 
 ### Q14：Docker 最小执行闭环
 
-**最新结论（2026-12-07）：done。** 完整复核 `22f07d4..e439d79` 全部 7 文件、本地重跑 `internal/sandbox` 普通/race（163 条记录无跳过）、本机 Colima/Docker 28.4.0 受控真容器集成测试（`-race`，1.52s 零残留）及准确分支 [CI47766272037](https://github.com/ggggggtm/ZoriDesk/actions/runs/47766272037) 成功后，按维护者明确授权保留历史合入 main（合并 CI 另行独立确认，绿灯后直接开始 Q15）。
+**最新结论（2026-12-07）：done。** 完整复核 `22f07d4..e439d79` 全部 7 文件、本地重跑 `internal/sandbox` 普通/race（163 条记录无跳过）、本机 Colima/Docker 28.4.0 受控真容器集成测试（`-race`，1.52s 零残留）及准确分支 [CI47766272037](https://github.com/ggggggtm/ZoriDesk/actions/runs/47766272037) 成功后，按维护者明确授权保留历史合入 main `e60692c`，独立合并 [CI47770402191](https://github.com/ggggggtm/ZoriDesk/actions/runs/47770402191)（`sandbox` 3m 16s、`startup-ui` 2m 13s）已通过。
 
 2026-12-07 最小执行闭环候选：确认 main `22f07d4` 自己的[合并CI47765051477](https://github.com/ggggggtm/ZoriDesk/actions/runs/47765051477)（`sandbox` 与 `startup-ui` 95 项 XCTest）成功后，独立创建 `feat/docker-minimal-execution`。先写 `internal/sandbox/docker_backend_test.go` 取得真实编译 RED，再实现 [docker_backend.go](internal/sandbox/docker_backend.go)（完整 7 能力 `DockerBackend`：复用 64 KiB `outputTail`、处理镜像/daemon 不可用、半途启动失败自动清理与 `Controller.Reconcile` 重试、超时返回 124 与取消清理、并发执行拒绝、外源容器零接管与零误删、`Pause`/`Resume` 返回 `ErrCapabilityUnsupported`）、[docker_cli_client.go](internal/sandbox/docker_cli_client.go)（零三方依赖、`--pull never` 与全部 Q13 安全标志直传 `docker` 参数切片）及受控真容器集成测试 [docker_integration_test.go](internal/sandbox/docker_integration_test.go)（`//go:build docker_integration`）。本地 `verify-sandbox.sh` 普通与 race 各 **163** 条（新增 11 条 `DockerBackend`/`DockerCLIClient` test/subtest）通过无跳过；本地 Colima/Docker 28.4.0（`arm64/linux`，本地缓存公开镜像 `alpine@sha256:28bd5fe8...`，未拉取网络镜像）实跑 `-tags=docker_integration -race` 1.52s 通过，验证非 root UID `65532`、只读工作区挂载、退出码 0/7、`Pause` 拒绝、超时 124、`Controller.Reconcile` 销毁及全局 `docker ps -aq` 零残留。详见[验证记录](VERIFICATION.md#q14docker-最小执行闭环与受控容器集成2026-12-07)。本批待审不合 main，审查合入后进入 Q15。
 
@@ -301,6 +301,8 @@ Agent Input导出不列作本轮必须补完缺陷：现有规则和测试明确
 - 验收：fake client 单测 + 可用 Docker 环境中的受控集成测试；容器无残留；不得只凭 mock 宣称可运行。
 
 ### Q15：Docker 边界与可展示样例
+
+2026-12-07 边界实测与免凭据样例候选（状态：`review`）：确认 main `e60692c` 自己的[合并CI47770402191](https://github.com/ggggggtm/ZoriDesk/actions/runs/47770402191)通过后，独立创建 `feat/docker-boundary-verification`。先写 [docker_boundary_test.go](internal/sandbox/docker_boundary_test.go) 取得真实编译 RED，再实现可执行能力/隔离矩阵 [docker_boundary.go](internal/sandbox/docker_boundary.go)（显式声明 `IsVMLevelIsolation=false`、`IsProductionMultiTenant=false` 与 `Pause`/`Resume` 不支持）、真容器边界实测集成套件 [docker_boundary_integration_test.go](internal/sandbox/docker_boundary_integration_test.go)（`//go:build docker_integration`）、免凭据可运行最小样例 [cmd/docker-sandbox-demo/main.go](cmd/docker-sandbox-demo/main.go) 及指南 [DOCKER-SANDBOX-DEMO.md](docs/DOCKER-SANDBOX-DEMO.md)。本地 `verify-sandbox.sh` 普通与 race 各 **182** 条（新增 19 条边界/矩阵/挂载越界/资源限额 test/subtest）通过无跳过，调用方 `TestSandboxWire*` 与 `TestRedSB2*` 通过，`cmd/docker-sandbox-demo` 编译与 `go vet` 通过；本机 Colima/Docker 28.4.0（`arm64/linux`，cgroup v2，本地缓存公开镜像 `alpine@sha256:28bd5fe8...`）实跑 `-tags=docker_integration -race`（两项 1.53s + 1.34s）与 Demo 文本/JSON 模式全部通过，实测非 root `65532:65532`、`CapEff=0`、`NoNewPrivs=1`、只读根与 `/tmp` `noexec`、仅 `lo` 断网、cgroup v2 `memory.max=33554432`/`memory.swap.max=0`/`pids.max=32`/`cpu.max="50000 100000"`、`/tmp` 8 MiB 超限拒绝、64 KiB 输出尾截断、宿主密钥零泄漏、中途 `Cancel` 返回 `context.Canceled` 与全局 `docker ps -aq` 零残留。详见[验证记录](VERIFICATION.md#q15docker-资源边界实测与免凭据可运行样例2026-12-07)。本批待审不合 main，分支 CI 核验并经授权合入后推进 Q16 评估。
 
 - 验证 CPU/内存限制、挂载越界、默认网络、凭证泄漏、非特权运行与资源回收。
 - 提供无真实模型凭证的最小样例、执行步骤、预期结果和已知限制。
