@@ -375,4 +375,23 @@ Q12整项完成依据见[TASKS验收矩阵](TASKS.md#q12让诊断可理解可操
 
 限制与下一步：本批未执行真实代码签名打包、真实宿主`SMAppService`系统注册/注销、真实桌面启动或读取真实Loom/ZoriDesk用户数据；默认卸载严格保留用户数据根（夹具哨兵核对字节与权限不变），不操作任何旧Loom包或服务。Q07剩余完整受控签名安装/真实服务系统验收，Q08剩余显式非授权设置迁移契约与实现。
 
-2026-12-07授权合并复核：再次完整复核`e486e58..6df10b2`全部12文件，确认`validate_bundle`与main逐字一致，本地重跑`bash -n`、`git diff --check`与`internal/productidentity`普通/race测试通过无阻断；准确分支[CI47647722214](https://github.com/ggggggtm/ZoriDesk/actions/runs/47647722214)（`sandbox`与`startup-ui` 92项XCTest）已成功。本次按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须单独核验，不以分支CI替代。Q07/Q08仍不标done，原限制继续有效。
+2026-12-07授权合并复核：再次完整复核`e486e58..6df10b2`全部12文件，确认`validate_bundle`与main逐字一致，本地重跑`bash -n`、`git diff --check`与`internal/productidentity`普通/race测试通过无阻断；准确分支[CI47647722214](https://github.com/ggggggtm/ZoriDesk/actions/runs/47647722214)（`sandbox`与`startup-ui` 92项XCTest）已成功。本次按维护者明确授权保留历史合入main `d259508`，独立合并[CI47741901862](https://github.com/ggggggtm/ZoriDesk/actions/runs/47741901862)（`sandbox` 2m 33s、`startup-ui` 1m 52s）已通过；已审源码、测试、脚本与锁文件不变，Q07/Q08仍不标done，原限制继续有效。
+
+## Q08：显式非授权设置迁移契约与事务（2026-12-07）
+
+分支`feat/explicit-settings-migration`基于已验收main `d259508`，落地[ADR-0023](docs/adr/0023-zoridesk-side-by-side-installation.md)中的显式非授权设置迁移契约、预览、备份、原子提交、幂等回执与中断恢复，不扫描旧Loom根目录、不打开旧SQLite/WAL或Vault/Keychain，也不迁移凭证、授权或活动会话。先补Go/Swift回归并取得真实编译RED后实现。
+
+契约与调用链：
+
+1. **闭集非授权设置契约（`zoridesk-settings-export-v1`）**：共享夹具[settings-migration-v1.json](testdata/settings-migration-v1.json)固定`format`、`schema_version: 1`、`source_product`（`loom`/`zoridesk`）与5个非授权键白名单（`ui_density`、`default_workspace_view`、`sidebar_collapsed`、`diagnostics_retention_days` [1..90]、`show_runtime_health_banner`）。任何未知字段（如`api_key`、`endpoint_grants`、`vault_passphrase`）、不支持版本、尾部拼接JSON、符号链接、硬链接或宽权限文件均零写入拒绝，错误信息不泄露路径或敏感原文。
+2. **Go事务引擎**（[migration.go](internal/settingsmigration/migration.go)）：
+   - `Preview`严格只读（不创建任何目录），计算`SourceSHA256`、`NewKeys`/`ConflictKeys`/`UnchangedKeys`与绑定来源、选项、冲突策略和目标代次/摘要的确定性`PreviewDigest`。
+   - `Commit`校验确认摘要与目标互斥锁（`.migration-lock`），先查已完成`0600`回执实现精确代次幂等重放（无写入空操作）；未匹配或已漂移返回`ErrPreviewStale`。冲突默认`keep_target`保留ZoriDesk现有值，仅显式选择并绑定摘要的`overwrite_target`才覆盖。在私有`0700` `.migration-transaction`内保存可验证`0600`目标备份、二次解析校验暂存目标并原子替换`settings/preferences.json`，写入不含路径或设置原文的`0600`完成回执；提交前失败自动从备份还原并校验SHA-256。
+   - `Recover`处理中断残留：`active`阶段校验备份摘要并还原原目标，`committed`阶段校验目标与完成回执一致后仅清理暂存不回退；篡改备份、损坏回执、软链或未知条目零写入拒绝。
+3. **Swift跨语言预览契约**（[LocalSettingsMigration.swift](apps/macos/Sources/LoomLocalAppCore/LocalSettingsMigration.swift)）：复用相同白名单、严格类型检查与`canonicalPreviewDigest`算法，只读验证与预览，零`launchctl`/shell/外部进程依赖。
+
+检查：冻结代码后，本地`verify-startup.sh`普通与race各**749**条（8包，新增22条`internal/settingsmigration` test/subtest）、`verify-sandbox.sh`普通与race各**107**条（2包）全部通过无跳过；`swift build`（12.63s）、`swiftc -parse`、`build-loom-local-app.sh`静态源码门禁、`bash -n`及链接真实`LoomLocalAppCore`的普通与ThreadSanitizer探针各8/8断言通过（且与Go规范摘要`d8a9320a...5b7a`逐字节一致；本机CLT无XCTest，探针不冒充正式XCTest）。macOS门禁[verify-startup-ui.sh](scripts/verify-startup-ui.sh)保留原92项并追加3项`LocalSettingsMigrationTests`共95项，分支CI推送后单独确认。
+
+限制与下一步：本批在私有临时目录与虚构导出夹具上验证迁移契约与事务，未接入GUI向导弹窗、未读取真实旧Loom目录/数据库/凭证，也不支持自动搬迁加密Vault或授权记录。
+
+2026-12-07授权合并复核：再次完整复核`d259508..90acaea`全部11文件，本地重跑`bash -n`、`git diff --check`与`internal/settingsmigration`普通/race测试通过无阻断；准确分支[CI47743238950](https://github.com/ggggggtm/ZoriDesk/actions/runs/47743238950)（`sandbox`与`startup-ui` 95项XCTest）已成功。本次按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须单独核验，确认绿灯后直接推进Q13 Docker容器沙箱后端契约设计。Q07/Q08按有界夹具与契约范围收口为`done`，真实签名安装、宿主`SMAppService`、GUI向导及全仓E2E仍列为未覆盖边界。

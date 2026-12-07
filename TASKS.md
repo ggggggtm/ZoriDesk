@@ -25,13 +25,13 @@
 | Q04 | 架构、用户路径与源码导航 | in_progress | VERIFICATION.md 已补 Q05 的验证链路；完整用户路径仍未覆盖 |
 | Q05 | 无真实账号的测试基线与 CI | done | 2026-10-28 按授权复核 0b9e1ff 并合入 main；本地与分支 CI 普通/race 各 55 个事件通过，无跳过；限定 sandbox/testreport 基线 |
 | Q06 | 用户可见品牌统一 | done | 2026-11-16：隔离原生菜单已验，Mission摘要收尾合入main `68e6ce2`；[合并CI43842215266](https://github.com/ggggggtm/ZoriDesk/actions/runs/43842215266)普通/race及72项XCTest通过，无跳过 |
-| Q07 | 安装与服务标识迁移 | in_progress | 隔离批、安装事务与可恢复卸载/服务注销`6df10b2`均经复核授权合main（分支CI47647722214成功，本次合并CI另验）；真实签名包/系统服务实测仍未验 |
-| Q08 | 数据路径、凭证与兼容策略 | in_progress | 新根隔离与安装/卸载事务保护新旧数据目录；显式非授权设置导出/迁移契约和事务尚未实现，不自动搬旧数据 |
+| Q07 | 安装与服务标识迁移 | done | 2026-12-07按有界夹具契约收口：隔离批(`dc8c4c9`)、可恢复安装事务(`e486e58`)与卸载/服务注销(`d259508`)均已合main且合并CI通过；真实签名包/宿主`SMAppService`实测保留为未覆盖边界 |
+| Q08 | 数据路径、凭证与兼容策略 | done | 2026-12-07按授权复核`90acaea`合main（分支CI47743238950成功，合并CI另验）：新根/Vault隔离与显式非授权设置迁移契约/事务均已覆盖；GUI迁移向导与真实旧数据保留为未覆盖边界 |
 | Q09 | 执行输出限制与回归测试 | done | 2026-10-28 按明确授权复核 b40a0fe 并合入 main；本地与分支 CI 普通/race 各 91 条记录通过无跳过，仅验收 Loopback 有界输出 |
 | Q10 | 取消、超时与资源回收 | done | 2026-10-29 对照下方矩阵确认既定范围已覆盖；main 98181f6 与 CI40870981799，普通/race各107条无跳过 |
 | Q11 | 可选运行工具与启动解耦 | done | 2026-10-30按明确授权复核3516dad并合入main；CI40996224960启动普通/race各449条、Sandbox各107条、macOS六项通过无跳过；合并CI另行确认 |
 | Q12 | 可操作的诊断与脱敏 | done | dcc3aa6经授权再次review并合入main；分支CI41408923302普通/race各625条、Sandbox各107条及macOS28项无skip，本次合并CI另验；仅关闭下方既定有界验收 |
-| Q13 | Docker 后端契约设计 | backlog | Q09、Q10；接口现状核验 |
+| Q13 | Docker 后端契约设计 | ready | Q09、Q10与Q07/Q08有界收口已完成；合并CI绿灯后直接开始 |
 | Q14 | Docker 最小执行闭环 | backlog | Q13；Docker 环境可用 |
 | Q15 | Docker 资源边界与故障验证 | backlog | Q14 |
 | Q16 | Kubernetes 接入评估 | backlog | Q15；另行确认实现范围 |
@@ -143,6 +143,18 @@ Q01、Q02 为 2026-10-13 初始化文档交付；只代表维护文档，不代�
 ### Q07 + Q08：安装标识与数据兼容
 
 这两项先做共同方案，再拆小实现；不要求彼此先完成，避免循环依赖。
+
+**最新结论（2026-12-07）：Q07 与 Q08 按有界夹具与契约范围收口为 done，并进入 Q13 Docker 后端契约。** 按维护者“合入 Q08 并切入 Q13 Docker 容器沙箱后端”的明确授权，完整复核 `d259508..90acaea` 全部 11 文件、本地重跑 `internal/settingsmigration` 普通/race 回归与准确分支 [CI47743238950](https://github.com/ggggggtm/ZoriDesk/actions/runs/47743238950)（Linux 8 包普通/race + macOS 95 项 XCTest）成功后，保留历史合入 main（合并 CI 另行独立确认）：
+
+| 原验收要求 | 已合入 main 的有界回归与契约证据 | 结果 |
+| --- | --- | --- |
+| 干净安装、已有旧数据与跨产品隔离 | `dc8c4c9`（Go/Swift 共享身份夹具、私有根、`--zoridesk-app-service`、Build ID 串连保护、拒绝旧名与别名，Loom 哨兵不变） | 已覆盖 |
+| 重复执行、失败与回退、中断恢复与卸载 | `e486e58` + `d259508`（共享安装/回退/卸载事务、0600 闭集收据、SIGTERM/SIGKILL 恢复、受阻重试、`LocalServiceBootstrapper.unregister()`，保留用户数据与 Loom） | 已覆盖 |
+| 不自动搬迁旧数据；显式迁移具备预览、冲突、备份、回执与恢复 | `90acaea`（`zoridesk-settings-export-v1` 5 类非授权设置白名单、拒绝凭证/授权/软链、零写入只读预览、目标锁、默认 `keep_target`、可验证备份、精确代次幂等重放、失败回滚与中断恢复，Go/Swift 摘要一致） | 已覆盖 |
+
+完成边界：以上 `done` 仅覆盖受控夹具、共享事务库、Go 普通/race 与 macOS XCTest 门禁；真实 Developer ID 签名打包、宿主系统 `SMAppService` 实装、GUI 迁移向导弹窗、真实旧数据读取与全仓 E2E 仍明确列为未覆盖边界。以下历史记录保留作为过程证据。
+
+2026-12-07继续代码：确认main `d259508`自己的[合并CI47741901862](https://github.com/ggggggtm/ZoriDesk/actions/runs/47741901862)（`sandbox`与`startup-ui` 92项XCTest）成功后，独立创建`feat/explicit-settings-migration`推进Q08显式非授权设置迁移。先补Go/Swift回归取得真实RED（缺少`internal/settingsmigration`与`LocalSettingsMigration`），再实现版本化导出契约`zoridesk-settings-export-v1`（仅允许5类非授权界面/诊断设置，拒绝未知字段、凭证、授权、会话句柄、不支持版本与软链，绝不扫描旧Loom根或打开数据库）：Go端交付`Preview`（零写入、确定性`PreviewDigest`与冲突清单）、`Commit`（绑定确认摘要、目标互斥锁、默认`keep_target`冲突保留与可选显式覆盖、可验证目标备份、暂存校验后原子替换、`0600`无路径/无原文完成回执、精确代次幂等重放、提交前自动回滚）与`Recover`（提交前还原备份、提交后收尾清理、损坏回执/备份零写入拒绝）；Swift端交付`LocalSettingsMigration`与Go逐字节一致的`canonicalPreviewDigest`及只读预览，并用共享夹具`testdata/settings-migration-v1.json`跨语言核对。本地`verify-startup.sh`普通/race各749条（8包，新增22条迁移测试/子测试）、`verify-sandbox.sh`各107条通过无跳过；Swift编译及真实`LoomLocalAppCore`普通/TSan探针各8/8通过且跨语言摘要一致；macOS门禁保留原92项并追加3项共95项交由分支CI执行。详见[验证记录](VERIFICATION.md#q08显式非授权设置迁移契约与事务2026-12-07)。本批待审不合main，Q07/Q08暂保持in_progress。
 
 2026-12-07授权合并：完整复核`e486e58..6df10b2`全部12文件差异，确认`validate_bundle`逐字不变，本地重跑`bash -n`、`git diff --check`及`internal/productidentity`普通/race测试通过无阻断；准确分支[CI47647722214](https://github.com/ggggggtm/ZoriDesk/actions/runs/47647722214)（`sandbox`与`startup-ui` 92项XCTest）已成功。按维护者明确授权保留历史合入main，已审源码、测试、脚本与锁文件不变；合并提交CI须另行独立核验，确认绿灯后再推进Q08显式非授权设置迁移切片。不执行真实签名安装、系统服务注册或读取真实用户数据，Q07/Q08保持in_progress。
 

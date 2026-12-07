@@ -1,0 +1,12 @@
+{
+  "format": "zoridesk-settings-export-v1",
+  "schema_version": 1,
+  "source_product": "loom",
+  "settings": {
+    "ui_density": "compact",
+    "default_workspace_view": "mission",
+    "sidebar_collapsed": true,
+    "diagnostics_retention_days": 30,
+    "show_runtime_health_banner": true
+  }
+}
